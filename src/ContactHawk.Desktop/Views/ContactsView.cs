@@ -377,7 +377,7 @@ public sealed class ContactsView : UserControl
             b.Click += (s, _) => Toaster.Soon(s);
             wrap.Children.Add(b);
         }
-        bool email = c.Emails.Length > 0, phone = c.Phones.Length > 0;
+        bool email = c.Emails.Count > 0, phone = c.Phones.Count > 0;
         Add(Ic.Mail, "Email", "Emailing with InboxHawk", email, email ? $"Email {c.PrimaryEmail} with InboxHawk" : "No email address");
         Add(Ic.Call, "Call", "Calling with RingHawk", phone, phone ? $"Call {c.PrimaryPhone} with RingHawk" : "No phone number");
         Add(Ic.Chat, "Message", "Messaging with RingHawk", phone, phone ? "Message with RingHawk" : "No phone number");
@@ -453,8 +453,8 @@ public sealed class ContactsView : UserControl
     private Border LinksCard(Contact c)
     {
         var apps = new List<(string Glyph, string App, string What)>();
-        if (c.Emails.Length > 0) apps.Add((Ic.Inbox, "InboxHawk", "Emails to and from " + (c.IsBusiness ? c.Name : c.First)));
-        if (c.Phones.Length > 0) apps.Add((Ic.Call, "RingHawk", "Calls, messages and video calls"));
+        if (c.Emails.Count > 0) apps.Add((Ic.Inbox, "InboxHawk", "Emails to and from " + (c.IsBusiness ? c.Name : c.First)));
+        if (c.Phones.Count > 0) apps.Add((Ic.Call, "RingHawk", "Calls, messages and video calls"));
         if (c.Birthday != null || c.Anniversary != null) apps.Add((Ic.CalendarStar, "DayHawk", "Birthdays, anniversaries and events together"));
         if (c.Groups.Contains("family")) apps.Add((Ic.ShieldLock, "VaultHawk", "Logins shared with family"));
         if (c.Groups.Contains("services")) apps.Add((Ic.Wallet, "LedgerHawk", "Payments and bills"));

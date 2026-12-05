@@ -299,7 +299,7 @@ public static class SelfTest
                 await Idle();
                 Expect(v.Selected == c, $"selected {c.Name}");
                 Expect(v.LinkedApps.Contains("TaskHawk"), $"{c.Name}: Bytehawk links");
-                Expect(v.LinkedApps.Contains("InboxHawk") == (c.Emails.Length > 0) && v.LinkedApps.Contains("RingHawk") == (c.Phones.Length > 0), $"{c.Name}: linked apps {string.Join(", ", v.LinkedApps)}");
+                Expect(v.LinkedApps.Contains("InboxHawk") == (c.Emails.Count > 0) && v.LinkedApps.Contains("RingHawk") == (c.Phones.Count > 0), $"{c.Name}: linked apps {string.Join(", ", v.LinkedApps)}");
             }
         });
 
