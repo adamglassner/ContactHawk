@@ -1,0 +1,44 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Light palette (Hawkline, ContactHawk indigo with coral). Every key here must also exist in Dark.xaml.
+         Brush.Gold/GoldSoft mark favorites; Brush.*Soft are tinted backgrounds for badges. -->
+    <SolidColorBrush x:Key="Brush.Bg" Color="#F5F5FB" />
+    <SolidColorBrush x:Key="Brush.Surface" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Brush.SurfaceAlt" Color="#EEEDF9" />
+    <SolidColorBrush x:Key="Brush.Border" Color="#DEDCF0" />
+    <SolidColorBrush x:Key="Brush.Skeleton" Color="#E6E4F4" />
+    <SolidColorBrush x:Key="Brush.Track" Color="#E8E6F5" />
+    <SolidColorBrush x:Key="Brush.Text" Color="#17152E" />
+    <SolidColorBrush x:Key="Brush.TextMuted" Color="#625E80" />
+    <SolidColorBrush x:Key="Brush.HoverOverlay" Color="#10000000" />
+    <SolidColorBrush x:Key="Brush.Sidebar" Color="#1D1A4A" />
+    <SolidColorBrush x:Key="Brush.SidebarText" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Brush.SidebarMuted" Color="#B4AEE6" />
+    <SolidColorBrush x:Key="Brush.SidebarHover" Color="#28245E" />
+    <SolidColorBrush x:Key="Brush.SidebarSelected" Color="#363076" />
+    <SolidColorBrush x:Key="Brush.SidebarCard" Color="#28245E" />
+    <SolidColorBrush x:Key="Brush.Hero" Color="#1D1A4A" />
+    <SolidColorBrush x:Key="Brush.HeroText" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Brush.HeroMuted" Color="#B4AEE6" />
+    <SolidColorBrush x:Key="Brush.Accent" Color="#5A48D8" />
+    <SolidColorBrush x:Key="Brush.AccentText" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Brush.AccentSoft" Color="#E7E3FB" />
+    <SolidColorBrush x:Key="Brush.Highlight" Color="#FF9A6E" />
+    <SolidColorBrush x:Key="Brush.Amber" Color="#E9A323" />
+    <SolidColorBrush x:Key="Brush.Warn" Color="#B4690E" />
+    <SolidColorBrush x:Key="Brush.Danger" Color="#CF3048" />
+    <SolidColorBrush x:Key="Brush.Positive" Color="#1A7F52" />
+    <SolidColorBrush x:Key="Brush.ToastBg" Color="#1D1A4A" />
+    <SolidColorBrush x:Key="Brush.ToastText" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Brush.RowSelected" Color="#E7E3FB" />
+    <SolidColorBrush x:Key="Brush.BarMuted" Color="#D8D4EE" />
+    <SolidColorBrush x:Key="Brush.Gold" Color="#B7811A" />
+    <SolidColorBrush x:Key="Brush.GoldSoft" Color="#FFF2D2" />
+    <SolidColorBrush x:Key="Brush.DangerSoft" Color="#FDE4E8" />
+    <SolidColorBrush x:Key="Brush.WarnSoft" Color="#FCEBD3" />
+    <SolidColorBrush x:Key="Brush.PositiveSoft" Color="#DDF3E8" />
+    <SolidColorBrush x:Key="Brush.Code" Color="#4231B8" />
+    <SolidColorBrush x:Key="Brush.Lock" Color="#141238" />
+    <SolidColorBrush x:Key="Brush.LockCard" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="Brush.Transparent" Color="Transparent" />
+</ResourceDictionary>

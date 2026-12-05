@@ -1,0 +1,477 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using ContactHawk.Models;
+using ContactHawk.Services;
+
+namespace ContactHawk.Views;
+
+/// <summary>
+/// The Contacts page: the people in one group (A–Z, with live search) on the left and the selected contact's card on
+/// the right. Searching, favorites, copying any detail and jumping to related people work; adding, editing, and
+/// emailing or calling through the other Bytehawk apps are coming soon.
+/// </summary>
+public sealed class ContactsView : UserControl
+{
+    private readonly TextBox _search;
+    private readonly StackPanel _list = new();
+    private readonly ContentControl _detailHost = new() { Focusable = false };
+    private readonly TextBlock _countText;
+    private readonly Dictionary<string, Button> _rows = [];
+
+    public string Group { get; }
+    public IReadOnlyList<Contact> Shown { get; private set; } = [];
+    public Contact? Selected { get; private set; }
+
+    /// <summary>The Bytehawk apps listed on the selected contact's card (self-test).</summary>
+    public IReadOnlyList<string> LinkedApps { get; private set; } = [];
+
+    public ContactsView(string group, string? selectedId)
+    {
+        Group = group;
+        Focusable = false;
+
+        var root = new Grid();
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
+        root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        // ===== Left: list =====
+        var left = new DockPanel();
+        var leftBg = new Border { BorderThickness = new Thickness(0, 0, 1, 0), Child = left };
+        leftBg.SetResourceReference(Border.BackgroundProperty, "Brush.Surface");
+        leftBg.SetResourceReference(Border.BorderBrushProperty, "Brush.Border");
+
+        var head = new StackPanel { Margin = new Thickness(22, 24, 22, 12) };
+        var titleRow = new DockPanel();
+        var add = Ui.SoonButton("Adding contacts", Ic.PersonAdd, null, "IconButton", "New contact (Ctrl+N)");
+        add.FontSize = 15;
+        DockPanel.SetDock(add, Dock.Right);
+        titleRow.Children.Add(add);
+        var sort = Ui.SoonButton("Sorting by first name", Ic.Sort, null, "IconButton", "Sort");
+        sort.FontSize = 15;
+        sort.Margin = new Thickness(0, 0, 6, 0);
+        DockPanel.SetDock(sort, Dock.Right);
+        titleRow.Children.Add(sort);
+        var titleStack = new StackPanel();
+        titleStack.Children.Add(new TextBlock { Text = Groups.Title(group), Style = Ui.S("PageTitle"), FontSize = 23 });
+        _countText = Ui.Text("", muted: true, size: 12.5);
+        titleStack.Children.Add(_countText);
+        titleRow.Children.Add(titleStack);
+        head.Children.Add(titleRow);
+
+        var searchGrid = new Grid { Margin = new Thickness(0, 14, 0, 0) };
+        _search = new TextBox { Padding = new Thickness(34, 7, 10, 7) };
+        System.Windows.Automation.AutomationProperties.SetName(_search, "Search contacts");
+        var placeholder = Ui.Text("Search names, numbers, emails, companies…", muted: true).Also(t => { t.Margin = new Thickness(36, 0, 0, 0); t.IsHitTestVisible = false; });
+        _search.TextChanged += (_, _) =>
+        {
+            placeholder.Visibility = _search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            Refresh(keepSelection: true);
+        };
+        _search.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape && _search.Text.Length > 0) { _search.Clear(); e.Handled = true; }
+            else if (e.Key is Key.Down or Key.Up) { Move(e.Key == Key.Down ? 1 : -1); e.Handled = true; }
+        };
+        searchGrid.Children.Add(_search);
+        searchGrid.Children.Add(placeholder);
+        searchGrid.Children.Add(Ui.Icon(Ic.Search, 14, "Brush.TextMuted").Also(i => { i.HorizontalAlignment = HorizontalAlignment.Left; i.Margin = new Thickness(12, 0, 0, 0); i.IsHitTestVisible = false; }));
+        head.Children.Add(searchGrid);
+        DockPanel.SetDock(head, Dock.Top);
+        left.Children.Add(head);
+
+        left.Children.Add(new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Padding = new Thickness(10, 0, 10, 16), Content = _list });
+        root.Children.Add(leftBg.At(0));
+
+        // ===== Right: contact card =====
+        var right = new ScrollViewer
+        {
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, Padding = new Thickness(36, 28, 36, 36),
+            Content = new ContentControl { MaxWidth = 820, Content = _detailHost, Focusable = false, HorizontalAlignment = HorizontalAlignment.Stretch },
+        };
+        root.Children.Add(right.At(1));
+        Content = root;
+
+        AddressBook.Changed += OnChanged;
+        Unloaded += (_, _) => AddressBook.Changed -= OnChanged;
+
+        Refresh(keepSelection: false, selectId: selectedId);
+    }
+
+    private void OnChanged(object? sender, EventArgs e) => Refresh(keepSelection: true);
+
+    public void FocusSearch()
+    {
+        _search.Focus();
+        _search.SelectAll();
+    }
+
+    public void SetSearch(string text) => _search.Text = text;
+
+    // ----- List -----
+
+    private void Refresh(bool keepSelection, string? selectId = null)
+    {
+        Shown = AddressBook.InGroup(Group).Where(c => c.Matches(_search.Text)).ToList();
+        int total = AddressBook.Count(Group);
+        _countText.Text = _search.Text.Length > 0
+            ? $"{Shown.Count} of {total} match"
+            : $"{Shown.Count} {(Shown.Count == 1 ? "person" : "people")}";
+
+        _list.Children.Clear();
+        _rows.Clear();
+        char? letter = null;
+        foreach (var c in Shown)
+        {
+            char first = char.ToUpperInvariant(c.SortKey.FirstOrDefault('#'));
+            if (!char.IsLetter(first)) first = '#';
+            if (first != letter)
+            {
+                letter = first;
+                _list.Children.Add(new TextBlock { Text = first.ToString(), Style = Ui.S("SectionLabel"), Margin = new Thickness(14, 12, 0, 4) });
+            }
+            var row = ListRow(c);
+            _rows[c.Id] = row;
+            _list.Children.Add(row);
+        }
+        if (Shown.Count == 0) _list.Children.Add(EmptyList());
+
+        var want = selectId != null ? Shown.FirstOrDefault(c => c.Id == selectId)
+            : keepSelection && Selected != null && Shown.Contains(Selected) ? Selected
+            : null;
+        Select(want ?? Shown.FirstOrDefault(), scroll: selectId != null);
+    }
+
+    private Button ListRow(Contact c)
+    {
+        var dock = new DockPanel();
+        dock.Children.Add(Ui.Avatar(c, 38).Also(a => { a.Margin = new Thickness(0, 0, 12, 0); DockPanel.SetDock(a, Dock.Left); }));
+        if (c.Favorite)
+            dock.Children.Add(Ui.Icon(Ic.Star, 13, "Brush.Gold", filled: true).Also(i => { i.Margin = new Thickness(6, 0, 0, 0); i.ToolTip = "Favorite"; DockPanel.SetDock(i, Dock.Right); }));
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        texts.Children.Add(Ui.Text(c.Name, size: 14, weight: FontWeights.SemiBold));
+        texts.Children.Add(Ui.Text(c.Subtitle, muted: true, size: 12));
+        dock.Children.Add(texts);
+
+        var b = new Button { Style = Ui.S("BaseButton"), Content = dock, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12, 8, 12, 8), Margin = new Thickness(0, 1, 0, 1) };
+        System.Windows.Automation.AutomationProperties.SetName(b, c.Name);
+        var target = c;
+        b.Click += (_, _) => Select(target);
+        return b;
+    }
+
+    private FrameworkElement EmptyList()
+    {
+        var sp = new StackPanel { Margin = new Thickness(20, 50, 20, 0), HorizontalAlignment = HorizontalAlignment.Center };
+        bool searching = _search.Text.Length > 0;
+        sp.Children.Add(Ui.Icon(searching ? Ic.Search : Groups.Glyph(Group), 28, "Brush.Accent").Also(i => i.HorizontalAlignment = HorizontalAlignment.Center));
+        sp.Children.Add(Ui.Text(searching ? "No matches" : "Nobody here yet", size: 15, weight: FontWeights.SemiBold).Also(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 10, 0, 4); }));
+        sp.Children.Add(Ui.Wrap(searching ? $"Nobody in {Groups.Title(Group).ToLowerInvariant()} matches \"{_search.Text}\"."
+            : Group == "favorites" ? "Star a contact to keep them here." : "People you add to this group will show here.", muted: true)
+            .Also(t => t.TextAlignment = TextAlignment.Center));
+        return sp;
+    }
+
+    private void Move(int step)
+    {
+        if (Shown.Count == 0) return;
+        int i = Selected == null ? -1 : Shown.ToList().IndexOf(Selected);
+        Select(Shown[Math.Clamp(i + step, 0, Shown.Count - 1)], scroll: true);
+    }
+
+    public void Select(Contact? c, bool scroll = false)
+    {
+        Selected = c;
+        foreach (var (id, row) in _rows)
+        {
+            if (id == c?.Id) row.SetResourceReference(BackgroundProperty, "Brush.RowSelected");
+            else row.ClearValue(BackgroundProperty);
+        }
+        if (scroll && c != null && _rows.TryGetValue(c.Id, out var r)) r.BringIntoView();
+        MainWindow.Instance?.Remember(Group, c?.Id);
+        ShowDetail();
+    }
+
+    // ----- Contact card -----
+
+    private void ShowDetail()
+    {
+        if (Selected is not Contact c)
+        {
+            LinkedApps = [];
+            _detailHost.Content = NoSelection();
+            return;
+        }
+
+        var sp = new StackPanel();
+        sp.Children.Add(Header(c));
+        sp.Children.Add(QuickActions(c));
+
+        var fields = new StackPanel();
+        foreach (var p in c.Phones)
+            fields.Children.Add(Row($"{p.Label} phone", Value(p.Value),
+                ActionButton(Ic.Call, $"Call with RingHawk", () => Toaster.Soon("Calling with RingHawk")),
+                ActionButton(Ic.Copy, "Copy phone number", () => Clip.Copy(p.Value, "Phone number"))));
+        foreach (var e in c.Emails)
+            fields.Children.Add(Row($"{e.Label} email", Value(e.Value, accent: true),
+                ActionButton(Ic.Mail, "Email with InboxHawk", () => Toaster.Soon("Emailing with InboxHawk")),
+                ActionButton(Ic.Copy, "Copy email address", () => Clip.Copy(e.Value, "Email address"))));
+        foreach (var a in c.Addresses)
+            fields.Children.Add(Row($"{a.Label} address", Value(a.Value),
+                ActionButton(Ic.Map, "Show on a map", () => Toaster.Soon("Maps (with GlobeHawk)")),
+                ActionButton(Ic.Copy, "Copy address", () => Clip.Copy(a.Value, "Address"))));
+        foreach (var w in c.Websites)
+            fields.Children.Add(Row("Website", Value(w, accent: true),
+                ActionButton(Ic.Open, "Open website", () => Toaster.Soon("Opening websites")),
+                ActionButton(Ic.Copy, "Copy website", () => Clip.Copy(w, "Website"))));
+        if (c.Nickname is string nick)
+            fields.Children.Add(Row("Nickname", Value(nick), ActionButton(Ic.Copy, "Copy nickname", () => Clip.Copy(nick, "Nickname"))));
+        if (c.Birthday is DateTime b)
+            fields.Children.Add(Row("Birthday", DateValue(b, "Birthday", c),
+                ActionButton(Ic.CalendarStar, "Add to DayHawk", () => Toaster.Soon("Birthdays in DayHawk"))));
+        if (c.Anniversary is DateTime an)
+            fields.Children.Add(Row("Anniversary", DateValue(an, "Anniversary", c),
+                ActionButton(Ic.CalendarStar, "Add to DayHawk", () => Toaster.Soon("Anniversaries in DayHawk"))));
+        foreach (var r in c.Related)
+            fields.Children.Add(RelatedRow(r));
+        if (fields.Children.Count == 0)
+            fields.Children.Add(Row("Details", Value("No phone, email or address yet."), Ui.SoonButton("Editing contacts", Ic.Pencil, null, "BaseButton", "Add details")));
+        if (fields.Children[0] is Border first) first.BorderThickness = new Thickness(0);
+        sp.Children.Add(Ui.Card(fields, new Thickness(22, 6, 22, 6)).Also(card => card.Margin = new Thickness(0, 0, 0, 16)));
+
+        if (c.Notes.Length > 0)
+        {
+            var notes = new StackPanel();
+            notes.Children.Add(new TextBlock { Text = "NOTES", Style = Ui.S("SectionLabel") });
+            notes.Children.Add(Ui.Wrap(c.Notes, lineHeight: 21));
+            sp.Children.Add(Ui.Card(notes).Also(card => card.Margin = new Thickness(0, 0, 0, 16)));
+        }
+
+        sp.Children.Add(LinksCard(c).Also(card => card.Margin = new Thickness(0, 0, 0, 16)));
+        sp.Children.Add(Details(c));
+        _detailHost.Content = sp;
+    }
+
+    private static FrameworkElement NoSelection()
+    {
+        var sp = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 120, 0, 0) };
+        sp.Children.Add(Ui.Icon(Ic.ContactCard, 40, "Brush.Accent").Also(i => i.HorizontalAlignment = HorizontalAlignment.Center));
+        sp.Children.Add(Ui.Text("Pick someone to see their details", size: 16, weight: FontWeights.SemiBold).Also(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 14, 0, 4); }));
+        sp.Children.Add(Ui.Text("Phones, emails, addresses, birthdays and notes show here.", muted: true).Also(t => t.HorizontalAlignment = HorizontalAlignment.Center));
+        return sp;
+    }
+
+    private FrameworkElement Header(Contact c)
+    {
+        var dock = new DockPanel { Margin = new Thickness(0, 0, 0, 18) };
+
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+        var fav = new Button { Style = Ui.S("IconButton"), ToolTip = c.Favorite ? "Remove from favorites" : "Add to favorites", Margin = new Thickness(0, 0, 8, 0) };
+        fav.Content = Ui.Icon(Ic.Star, 16, c.Favorite ? "Brush.Gold" : "Brush.TextMuted", filled: c.Favorite);
+        System.Windows.Automation.AutomationProperties.SetName(fav, "Favorite");
+        fav.Click += (_, _) =>
+        {
+            AddressBook.ToggleFavorite(c);
+            Toaster.Show(c.Favorite ? $"{c.Name} added to favorites." : $"{c.Name} removed from favorites.");
+        };
+        actions.Children.Add(fav);
+        actions.Children.Add(Ui.SoonButton("Editing contacts", Ic.Pencil, "Edit").Also(b => b.Margin = new Thickness(0, 0, 8, 0)));
+        var more = new Button { Style = Ui.S("IconButton"), ToolTip = "More", Content = Ui.Icon(Ic.More, 16) };
+        System.Windows.Automation.AutomationProperties.SetName(more, "More");
+        more.Click += (_, _) => MoreMenu(more);
+        actions.Children.Add(more);
+        DockPanel.SetDock(actions, Dock.Right);
+        dock.Children.Add(actions);
+
+        dock.Children.Add(Ui.Avatar(c, 72).Also(a => { a.Margin = new Thickness(0, 0, 20, 0); DockPanel.SetDock(a, Dock.Left); }));
+        var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        texts.Children.Add(new TextBlock { Text = c.Name, Style = Ui.S("PageTitle"), FontSize = 27, TextTrimming = TextTrimming.CharacterEllipsis });
+        string line = c.IsBusiness ? "Business" : string.Join(" · ", new[] { c.JobTitle, c.Company }.Where(s => s != null));
+        if (line.Length > 0) texts.Children.Add(Ui.Text(line, muted: true, size: 14).Also(t => t.Margin = new Thickness(0, 3, 0, 0)));
+        var chips = new WrapPanel { Margin = new Thickness(0, 9, 0, 0) };
+        foreach (var g in c.Groups)
+            chips.Children.Add(Ui.Chip(Groups.Title(g), Groups.Glyph(g)).Also(ch => ch.Margin = new Thickness(0, 0, 6, 0)));
+        chips.Children.Add(Ui.Chip(c.AddressBook, Ic.Laptop).Also(ch => { ch.Margin = new Thickness(0, 0, 6, 0); ch.ToolTip = "Kept on this PC. Syncing with ContactHawk Server is coming soon."; }));
+        texts.Children.Add(chips);
+        dock.Children.Add(texts);
+        return dock;
+    }
+
+    private static void MoreMenu(Button anchor)
+    {
+        var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        void Add(string glyph, string header, string feature)
+        {
+            var mi = new MenuItem { Header = Ui.MenuHeader(glyph, header) };
+            mi.Click += (_, _) => Toaster.Soon(feature);
+            menu.Items.Add(mi);
+        }
+        Add(Ic.ContactGroup, "Add to group…", "Changing groups");
+        Add(Ic.Share, "Share contact card (.vcf)…", "Sharing contact cards");
+        Add(Ic.QrCode, "Show QR code", "Contact QR codes");
+        Add(Ic.Merge, "Merge with…", "Merging contacts");
+        Add(Ic.Export, "Export…", "Exporting contacts");
+        menu.Items.Add(new Separator());
+        Add(Ic.Delete, "Move to Trash", "Deleting contacts");
+        menu.IsOpen = true;
+    }
+
+    /// <summary>Email, call, message and video buttons under the name, for whichever details the contact has.</summary>
+    private static FrameworkElement QuickActions(Contact c)
+    {
+        var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 18) };
+        void Add(string glyph, string label, string feature, bool enabled, string tip)
+        {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            sp.Children.Add(Ui.Icon(glyph, 15, "Brush.Accent").Also(i => i.Margin = new Thickness(0, 0, 8, 0)));
+            sp.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
+            var b = new Button { Style = Ui.S("GhostButton"), Content = sp, Margin = new Thickness(0, 0, 8, 8), IsEnabled = enabled, ToolTip = tip, Tag = feature };
+            System.Windows.Automation.AutomationProperties.SetName(b, label);
+            b.Click += (s, _) => Toaster.Soon(s);
+            wrap.Children.Add(b);
+        }
+        bool email = c.Emails.Length > 0, phone = c.Phones.Length > 0;
+        Add(Ic.Mail, "Email", "Emailing with InboxHawk", email, email ? $"Email {c.PrimaryEmail} with InboxHawk" : "No email address");
+        Add(Ic.Call, "Call", "Calling with RingHawk", phone, phone ? $"Call {c.PrimaryPhone} with RingHawk" : "No phone number");
+        Add(Ic.Chat, "Message", "Messaging with RingHawk", phone, phone ? "Message with RingHawk" : "No phone number");
+        Add(Ic.Video, "Video", "Video calls with RingHawk", phone || email, "Video call with RingHawk");
+        Add(Ic.CalendarPerson, "Meet", "Inviting people with DayHawk", email, email ? "Invite to an event with DayHawk" : "No email address");
+        return wrap;
+    }
+
+    // Field rows: label above the value, actions on the right.
+    private static Border Row(string label, UIElement value, params UIElement[] actions)
+    {
+        var dock = new DockPanel();
+        var acts = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var a in actions) acts.Children.Add(a);
+        DockPanel.SetDock(acts, Dock.Right);
+        dock.Children.Add(acts);
+        var sp = new StackPanel();
+        sp.Children.Add(Ui.Text(label, muted: true, size: 12));
+        sp.Children.Add(value);
+        dock.Children.Add(sp);
+        var b = new Border { BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 12, 0, 12), Child = dock };
+        b.SetResourceReference(Border.BorderBrushProperty, "Brush.Border");
+        return b;
+    }
+
+    private static TextBlock Value(string text, bool accent = false)
+    {
+        var t = Ui.Wrap(text, size: 14.5);
+        t.Margin = new Thickness(0, 3, 0, 0);
+        t.LineHeight = 21;
+        if (accent) t.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Accent");
+        return t;
+    }
+
+    private static FrameworkElement DateValue(DateTime date, string kind, Contact c)
+    {
+        var sp = new StackPanel();
+        sp.Children.Add(Value(Dates.Pretty(date)));
+        var next = Dates.Upcoming([c]).FirstOrDefault(u => u.Kind == kind);
+        if (next != null)
+        {
+            string extra = kind == "Birthday" && Dates.Age(date) is int age ? $"{age} years old · " : "";
+            string when = next.DaysAway switch { 0 => "today", 1 => "tomorrow", var d => $"in {d} days" };
+            sp.Children.Add(Ui.Text($"{extra}{next.What.ToLowerInvariant()} {when}", muted: true, size: 12.5).Also(t => t.Margin = new Thickness(0, 3, 0, 0)));
+        }
+        return sp;
+    }
+
+    private Border RelatedRow(Relation r)
+    {
+        var match = AddressBook.Contacts.FirstOrDefault(c => c.Name == r.Name);
+        if (match == null)
+            return Row(r.Label, Value(r.Name), ActionButton(Ic.Copy, "Copy name", () => Clip.Copy(r.Name, "Name")));
+        return Row(r.Label, Value(r.Name, accent: true), ActionButton(Ic.ChevronRight, $"Open {r.Name}", () => OpenRelated(match)));
+    }
+
+    private void OpenRelated(Contact c)
+    {
+        if (Shown.Contains(c)) Select(c, scroll: true);
+        else MainWindow.Instance?.OpenContact(c);
+    }
+
+    private static Button ActionButton(string glyph, string tooltip, Action click)
+    {
+        var b = new Button { Style = Ui.S("BaseButton"), Padding = new Thickness(8), MinHeight = 34, MinWidth = 34, ToolTip = tooltip, Margin = new Thickness(4, 0, 0, 0) };
+        b.Content = Ui.Icon(glyph, 16, "Brush.TextMuted");
+        System.Windows.Automation.AutomationProperties.SetName(b, tooltip);
+        b.Click += (_, _) => click();
+        return b;
+    }
+
+    /// <summary>What each Bytehawk app would do with this contact, once linking is built.</summary>
+    private Border LinksCard(Contact c)
+    {
+        var apps = new List<(string Glyph, string App, string What)>();
+        if (c.Emails.Length > 0) apps.Add((Ic.Inbox, "InboxHawk", "Emails to and from " + (c.IsBusiness ? c.Name : c.First)));
+        if (c.Phones.Length > 0) apps.Add((Ic.Call, "RingHawk", "Calls, messages and video calls"));
+        if (c.Birthday != null || c.Anniversary != null) apps.Add((Ic.CalendarStar, "DayHawk", "Birthdays, anniversaries and events together"));
+        if (c.Groups.Contains("family")) apps.Add((Ic.ShieldLock, "VaultHawk", "Logins shared with family"));
+        if (c.Groups.Contains("services")) apps.Add((Ic.Wallet, "LedgerHawk", "Payments and bills"));
+        apps.Add((Ic.TaskList, "TaskHawk", "Tasks and reminders about " + (c.IsBusiness ? "them" : c.First)));
+        LinkedApps = apps.Select(a => a.App).ToList();
+
+        var sp = new StackPanel();
+        sp.Children.Add(Ui.CardHeader(Ic.PeopleLink, "In your Bytehawk apps", "COMING SOON"));
+        foreach (var (glyph, app, what) in apps)
+        {
+            var b = new Button { Style = Ui.S("BaseButton"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(-10, 0, -10, 0), Tag = $"Linking with {app}" };
+            var row = new DockPanel();
+            row.Children.Add(Ui.Icon(Ic.ChevronRight, 12, "Brush.TextMuted").Also(i => DockPanel.SetDock(i, Dock.Right)));
+            var tile = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 12, 0) };
+            tile.SetResourceReference(Border.BackgroundProperty, "Brush.AccentSoft");
+            tile.Child = Ui.Icon(glyph, 15, "Brush.Accent").Also(i => i.HorizontalAlignment = HorizontalAlignment.Center);
+            DockPanel.SetDock(tile, Dock.Left);
+            row.Children.Add(tile);
+            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            texts.Children.Add(Ui.Text(app, size: 13.5, weight: FontWeights.SemiBold));
+            texts.Children.Add(Ui.Text(what, muted: true, size: 12));
+            row.Children.Add(texts);
+            b.Content = row;
+            b.Click += (s, _) => Toaster.Soon(s);
+            System.Windows.Automation.AutomationProperties.SetName(b, app);
+            sp.Children.Add(b);
+        }
+        return Ui.Card(sp);
+    }
+
+    private static FrameworkElement Details(Contact c)
+    {
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        void Cell(int col, string label, string value)
+        {
+            var sp = new StackPanel { Margin = new Thickness(0, 0, 16, 4) };
+            sp.Children.Add(Ui.Text(label, muted: true, size: 12));
+            sp.Children.Add(Ui.Text(value, size: 13.5).Also(t => t.Margin = new Thickness(0, 2, 0, 0)));
+            grid.Children.Add(sp.At(col));
+        }
+        Cell(0, "Address book", c.AddressBook);
+        Cell(1, "Added", When.Full(c.Created));
+        Cell(2, "Last edited", When.Ago(c.Modified));
+
+        var sp = new StackPanel();
+        sp.Children.Add(new TextBlock { Text = "DETAILS", Style = Ui.S("SectionLabel") });
+        sp.Children.Add(grid);
+        return Ui.Card(sp);
+    }
+
+    // ----- Shortcuts and the self-test -----
+
+    /// <summary>Ctrl+Shift+E copies the selected contact's email and Ctrl+Shift+P their phone number.</summary>
+    public bool HandleCopyShortcut(Key key)
+    {
+        if (Selected is not Contact c) return false;
+        switch (key)
+        {
+            case Key.E when c.PrimaryEmail != null: Clip.Copy(c.PrimaryEmail, "Email address"); return true;
+            case Key.P when c.PrimaryPhone != null: Clip.Copy(c.PrimaryPhone, "Phone number"); return true;
+            default: return false;
+        }
+    }
+}
