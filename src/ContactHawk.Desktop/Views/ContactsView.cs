@@ -211,21 +211,21 @@ public sealed class ContactsView : UserControl
         foreach (var p in c.Phones)
             fields.Children.Add(Row($"{p.Label} phone", Value(p.Value),
                 ActionButton(Ic.Call, $"Call with RingHawk", () => Toaster.Soon("Calling with RingHawk")),
-                ActionButton(Ic.Copy, "Copy phone number", () => Clip.Copy(p.Value, "Phone number"))));
+                ActionButton(Ic.Copy, "Copy phone number", () => Copier.Copy(p.Value, "Phone number"))));
         foreach (var e in c.Emails)
             fields.Children.Add(Row($"{e.Label} email", Value(e.Value, accent: true),
                 ActionButton(Ic.Mail, "Email with InboxHawk", () => Toaster.Soon("Emailing with InboxHawk")),
-                ActionButton(Ic.Copy, "Copy email address", () => Clip.Copy(e.Value, "Email address"))));
+                ActionButton(Ic.Copy, "Copy email address", () => Copier.Copy(e.Value, "Email address"))));
         foreach (var a in c.Addresses)
             fields.Children.Add(Row($"{a.Label} address", Value(a.Value),
                 ActionButton(Ic.Map, "Show on a map", () => Toaster.Soon("Maps (with GlobeHawk)")),
-                ActionButton(Ic.Copy, "Copy address", () => Clip.Copy(a.Value, "Address"))));
+                ActionButton(Ic.Copy, "Copy address", () => Copier.Copy(a.Value, "Address"))));
         foreach (var w in c.Websites)
             fields.Children.Add(Row("Website", Value(w, accent: true),
                 ActionButton(Ic.Open, "Open website", () => Toaster.Soon("Opening websites")),
-                ActionButton(Ic.Copy, "Copy website", () => Clip.Copy(w, "Website"))));
+                ActionButton(Ic.Copy, "Copy website", () => Copier.Copy(w, "Website"))));
         if (c.Nickname is string nick)
-            fields.Children.Add(Row("Nickname", Value(nick), ActionButton(Ic.Copy, "Copy nickname", () => Clip.Copy(nick, "Nickname"))));
+            fields.Children.Add(Row("Nickname", Value(nick), ActionButton(Ic.Copy, "Copy nickname", () => Copier.Copy(nick, "Nickname"))));
         if (c.Birthday is DateTime b)
             fields.Children.Add(Row("Birthday", DateValue(b, "Birthday", c),
                 ActionButton(Ic.CalendarStar, "Add to DayHawk", () => Toaster.Soon("Birthdays in DayHawk"))));
@@ -383,7 +383,7 @@ public sealed class ContactsView : UserControl
     {
         var match = AddressBook.Contacts.FirstOrDefault(c => c.Name == r.Name);
         if (match == null)
-            return Row(r.Label, Value(r.Name), ActionButton(Ic.Copy, "Copy name", () => Clip.Copy(r.Name, "Name")));
+            return Row(r.Label, Value(r.Name), ActionButton(Ic.Copy, "Copy name", () => Copier.Copy(r.Name, "Name")));
         return Row(r.Label, Value(r.Name, accent: true), ActionButton(Ic.ChevronRight, $"Open {r.Name}", () => OpenRelated(match)));
     }
 
@@ -469,8 +469,8 @@ public sealed class ContactsView : UserControl
         if (Selected is not Contact c) return false;
         switch (key)
         {
-            case Key.E when c.PrimaryEmail != null: Clip.Copy(c.PrimaryEmail, "Email address"); return true;
-            case Key.P when c.PrimaryPhone != null: Clip.Copy(c.PrimaryPhone, "Phone number"); return true;
+            case Key.E when c.PrimaryEmail != null: Copier.Copy(c.PrimaryEmail, "Email address"); return true;
+            case Key.P when c.PrimaryPhone != null: Copier.Copy(c.PrimaryPhone, "Phone number"); return true;
             default: return false;
         }
     }

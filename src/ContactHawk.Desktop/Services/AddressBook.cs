@@ -121,7 +121,7 @@ public static class When
 }
 
 /// <summary>Copies a contact's details to the clipboard and says so.</summary>
-public static class Clip
+public static class Copier
 {
     /// <summary>The last thing copied (the self-test checks this instead of the real clipboard).</summary>
     public static string? LastCopied { get; private set; }

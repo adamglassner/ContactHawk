@@ -175,8 +175,8 @@ public static class SelfTest
             await Idle();
             var v = (ContactsView)window.CurrentPage!;
             Expect(v.Selected == maya, "OpenContact");
-            Expect(v.HandleCopyShortcut(System.Windows.Input.Key.E) && Clip.LastCopied == "maya.chen@example.com", "copy email");
-            Expect(v.HandleCopyShortcut(System.Windows.Input.Key.P) && Clip.LastCopied == "(614) 555-0130", "copy phone");
+            Expect(v.HandleCopyShortcut(System.Windows.Input.Key.E) && Copier.LastCopied == "maya.chen@example.com", "copy email");
+            Expect(v.HandleCopyShortcut(System.Windows.Input.Key.P) && Copier.LastCopied == "(614) 555-0130", "copy phone");
             int favs = AddressBook.Count("favorites");
             AddressBook.ToggleFavorite(maya);
             Expect(AddressBook.Count("favorites") == favs - 1 && !maya.Favorite, "unfavorite");
