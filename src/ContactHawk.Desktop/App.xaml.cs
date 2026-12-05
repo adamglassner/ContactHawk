@@ -64,6 +64,10 @@ public partial class App : Application
 
         Settings = AppSettings.Load();
         ApplyTheme(Settings.Theme);
+        Models.NameFormat.LastFirst = Settings.LastNameFirst;
+        Models.NameFormat.SortBy = Settings.SortBy;
+        if (SelfTest.IsRunning || Screenshots.IsRunning) AddressBook.LoadSampleInMemory();
+        else AddressBook.Load();
 
         // Last-resort safety net: report unexpected errors instead of closing the app.
         DispatcherUnhandledException += (_, args) =>

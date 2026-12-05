@@ -76,21 +76,23 @@ public static class SelfTest
             var all = AddressBook.Contacts;
             Expect(all.Select(c => c.Id).Distinct().Count() == all.Count, "duplicate ids");
             Expect(all.Count >= 25, $"{all.Count} contacts");
-            foreach (var g in Groups.All) Expect(AddressBook.Count(g.Key) > 0, $"nobody in {g.Title}");
+            var groupIds = AddressBook.AllGroups.Select(g => g.Id).ToHashSet();
+            foreach (var g in AddressBook.AllGroups) Expect(AddressBook.Count(g.Id) > 0, $"nobody in {g.Name}");
             foreach (var c in all)
             {
                 Expect(c.Name.Length > 0 && c.Subtitle.Length > 0 && c.Initials.Length > 0, $"{c.Id}: name, subtitle or initials missing");
-                Expect(c.Groups.Length > 0 && c.Groups.All(g => Groups.Keys.Contains(g) && g is not "all" and not "favorites"), $"{c.Id}: groups");
-                Expect(c.Phones.Length + c.Emails.Length > 0, $"{c.Id}: no way to reach them");
+                Expect(c.Groups.Count > 0 && c.Groups.All(groupIds.Contains), $"{c.Id}: groups");
+                Expect(c.Phones.Count + c.Emails.Count > 0, $"{c.Id}: no way to reach them");
                 Expect(c.Modified >= c.Created && c.Created <= DateTime.Now, $"{c.Id}: dates");
                 foreach (var p in c.Phones) Expect(p.Value.Contains("555-01"), $"{c.Id}: {p.Value} isn't a made-up 555-01xx number");
                 foreach (var e in c.Emails) Expect(e.Value.EndsWith("example.com"), $"{c.Id}: {e.Value} isn't an example.com address");
                 Ui.Hex(c.Color);
             }
-            Expect(all.Any(c => c.IsBusiness) && all.Any(c => c.Birthday?.Year == 1) && all.Any(c => c.Anniversary != null), "a business, a birthday with no year and an anniversary");
+            Expect(all.Any(c => c.IsBusiness) && all.Any(c => c.Birthday is DateTime b && !Dates.HasYear(b)) && all.Any(c => c.Anniversary != null), "a business, a birthday with no year and an anniversary");
             Expect(AddressBook.Find("ace-plumbing")!.Initials == "AS", AddressBook.Find("ace-plumbing")!.Initials);
             Expect(AddressBook.Find("maya-chen")!.Initials == "MC", "initials");
             Expect(AddressBook.InGroup("all").First().SortKey.StartsWith("Ace"), "A-Z order should start with Ace & Sons");
+            Expect(AddressBook.Count("harborline") == 4, $"smart group: {AddressBook.Count("harborline")}");
         });
 
         await Check("birthdays and anniversaries", () =>
@@ -100,9 +102,10 @@ public static class SelfTest
             Expect(Dates.Next(new DateTime(1990, 1, 19), today) == new DateTime(2027, 1, 19), "next birthday next year");
             Expect(Dates.Next(new DateTime(1990, 3, 1), today) == today, "a birthday today");
             Expect(Dates.Next(new DateTime(2000, 2, 29), new DateTime(2026, 2, 1)) == new DateTime(2026, 2, 28), "Feb 29 in a common year");
+            Expect(Dates.Next(new DateTime(Dates.NoYear, 2, 29), new DateTime(2028, 2, 1)) == new DateTime(2028, 2, 29), "Feb 29 with no year in a leap year");
             Expect(Dates.Age(new DateTime(1989, 3, 14), today) == 36, "age before the birthday");
             Expect(Dates.Age(new DateTime(1989, 2, 14), today) == 37, "age after the birthday");
-            Expect(Dates.Age(new DateTime(1, 5, 5), today) == null, "no year, no age");
+            Expect(Dates.Age(new DateTime(Dates.NoYear, 5, 5), today) == null, "no year, no age");
             Expect(Dates.Ordinal(1) == "1st" && Dates.Ordinal(12) == "12th" && Dates.Ordinal(22) == "22nd" && Dates.Ordinal(43) == "43rd" && Dates.Ordinal(111) == "111th", "ordinals");
             var up = Dates.Upcoming(AddressBook.Contacts, today: today);
             int expected = AddressBook.Contacts.Count(c => c.Birthday != null) + AddressBook.Contacts.Count(c => c.Anniversary != null);
@@ -110,8 +113,7 @@ public static class SelfTest
             Expect(up.Zip(up.Skip(1)).All(p => p.First.Next <= p.Second.Next), "not in date order");
             var sam = up.First(u => u.Contact.Id == "sam-ellis" && u.Kind == "Birthday");
             Expect(sam.What == "Turns 37" && sam.Next == new DateTime(2026, 3, 14), sam.What);
-            var wedding = up.First(u => u.Contact.Id == "sam-ellis" && u.Kind == "Anniversary");
-            Expect(wedding.What == "10th anniversary", wedding.What);
+            Expect(up.First(u => u.Contact.Id == "sam-ellis" && u.Kind == "Anniversary").What == "10th anniversary", "anniversary text");
             Expect(up.First(u => u.Contact.Id == "dev-patel").What == "Birthday", "no-year birthday text");
         });
 
@@ -130,6 +132,138 @@ public static class SelfTest
             Expect(Find("") == all.Count, "empty search");
         });
 
+        await Check("phone numbers tidy up", () =>
+        {
+            Expect(PhoneFormat.Tidy("614.555.0130") == "(614) 555-0130", PhoneFormat.Tidy("614.555.0130"));
+            Expect(PhoneFormat.Tidy("+1 614 555 0130") == "(614) 555-0130", PhoneFormat.Tidy("+1 614 555 0130"));
+            Expect(PhoneFormat.Tidy("16145550130") == "(614) 555-0130", PhoneFormat.Tidy("16145550130"));
+            Expect(PhoneFormat.Tidy("614-555-0130 x12") == "(614) 555-0130 ext. 12", PhoneFormat.Tidy("614-555-0130 x12"));
+            Expect(PhoneFormat.Tidy("+44 20 7946 0958") == "+44 20 7946 0958", PhoneFormat.Tidy("+44 20 7946 0958"));
+            Expect(PhoneFormat.Tidy("020 7946 0958", "44") == "020 7946 0958", PhoneFormat.Tidy("020 7946 0958", "44"));
+            Expect(PhoneFormat.Tidy("555") == "555", "too short stays as it was");
+            Expect(PhoneFormat.Same("(614) 555-0130", "+16145550130") && !PhoneFormat.Same("(614) 555-0130", "(614) 555-0131"), "same number");
+        });
+
+        await Check("saving and reading the address book file", () =>
+        {
+            string path = Path.Combine(Path.GetTempPath(), $"contacthawk-selftest-{Guid.NewGuid():N}.json");
+            try
+            {
+                var data = AddressBook.Data;
+                AddressBookStore.Write(path, data);
+                AddressBookStore.Write(path, data);
+                Expect(File.Exists(path + ".bak") && !File.Exists(path + ".tmp"), "backup and temp files");
+                var back = AddressBookStore.Read(path);
+                Expect(back.Contacts.Count == data.Contacts.Count && back.Groups.Count == data.Groups.Count, "counts");
+                var maya = back.Contacts.First(c => c.Id == "maya-chen");
+                Expect(maya.Phones[0] == new Labeled("Mobile", "(614) 555-0130") && maya.Birthday == new DateTime(1990, 1, 19) && maya.Favorite, "Maya's details");
+                Expect(back.Groups.First(g => g.Id == "harborline").IsSmart, "smart group rule");
+                File.WriteAllText(path, "{ not json");
+                bool threw = false;
+                try { AddressBookStore.Read(path); } catch { threw = true; }
+                Expect(threw, "a damaged file should fail to read, not open empty");
+            }
+            finally
+            {
+                foreach (var f in new[] { path, path + ".bak", path + ".tmp" }) try { File.Delete(f); } catch { }
+            }
+        });
+
+        await Check("add, edit, trash, restore and delete contacts", () =>
+        {
+            int before = AddressBook.Contacts.Count;
+            var editor = new ContactEditor(null, "friends");
+            Expect(editor.Validate() != null, "an empty contact should not save");
+            editor.Fill("Test", "Person", "614 555 0199", "not-an-email");
+            Expect(editor.Validate()?.Contains("email") == true, "bad email");
+            editor.Fill("Test", "Person", "614 555 0199", "test.person@example.com");
+            Expect(editor.Validate() == null, editor.Validate() ?? "");
+            var added = editor.Result;
+            Expect(added.Groups.SequenceEqual(new[] { "friends" }), "new contact goes in the group it was added from");
+            AddressBook.Add(added);
+            Expect(AddressBook.Contacts.Count == before + 1 && AddressBook.Count("friends") > 0, "added");
+            editor.Close();
+
+            var edit = new ContactEditor(added);
+            edit.Fill("Tess", "Person", "614 555 0198", null, "Brightwater Brewing");
+            Expect(edit.Validate() == null, "edit validates");
+            Expect(added.First == "Test", "Cancel must leave the contact alone (editor works on a copy)");
+            AddressBook.Update(added, edit.Result);
+            Expect(added.First == "Tess" && added.Company == "Brightwater Brewing" && added.Emails.Count == 0 && added.Dirty, "edit saved");
+            edit.Close();
+
+            var copy = ContactActions.Duplicate(added);
+            Expect(copy.Id != added.Id && copy.First.EndsWith("(copy)") && AddressBook.Contacts.Count == before + 2, "duplicate");
+            AddressBook.MoveToTrash(added, copy);
+            Expect(AddressBook.Contacts.Count == before && AddressBook.Trash.Count == 2 && AddressBook.DaysLeft(added) == AddressBook.TrashDays, "trash");
+            AddressBook.Restore(added);
+            Expect(AddressBook.Contacts.Contains(added) && AddressBook.Trash.Count == 1, "restore");
+            AddressBook.EmptyTrash();
+            Expect(AddressBook.Trash.Count == 0 && AddressBook.Find(copy.Id) == null, "empty trash");
+            AddressBook.DeleteForever(added);
+            Expect(AddressBook.Find(added.Id) == null && AddressBook.Contacts.Count == before, "delete forever");
+        });
+
+        await Check("dates in the editor", () =>
+        {
+            var d = new DateInput(null, "Birthday");
+            Expect(d.Read(out var none) == null && none == null, "nothing picked");
+            d.Set(2, 29, null);
+            Expect(d.Read(out var leap) == null && leap is DateTime l && !Dates.HasYear(l) && l.Month == 2 && l.Day == 29, "Feb 29 with no year");
+            d.Set(2, 29, 2023);
+            Expect(d.Read(out _) != null, "Feb 29, 2023 doesn't exist");
+            d.Set(4, 31, null);
+            Expect(d.Read(out _) != null, "April 31");
+            d.Set(5, 0, 1990);
+            Expect(d.Read(out _) != null, "month without a day");
+            d.Set(12, 24, 1993);
+            Expect(d.Read(out var xmas) == null && xmas == new DateTime(1993, 12, 24), "a full date");
+        });
+
+        await Check("groups and smart groups", () =>
+        {
+            int groups = AddressBook.AllGroups.Count;
+            var ed = new GroupEditor(null);
+            ed.Fill("Family");
+            Expect(ed.Validate() != null, "a second Family group");
+            ed.Fill("Book club");
+            Expect(ed.Validate() == null, "new group");
+            AddressBook.AddGroup(ed.Result);
+            ed.Close();
+            var club = ed.Result;
+            AddressBook.AddToGroup(club, [AddressBook.Find("maya-chen")!, AddressBook.Find("zoe-whitman")!]);
+            Expect(AddressBook.Count(club.Id) == 2 && AddressBook.AllGroups.Count == groups + 1, "add people to a group");
+
+            var smart = new GroupEditor(null, smart: true);
+            smart.Fill("Lakeview", "address", "Lakeview");
+            Expect(smart.Validate() == null, "smart group");
+            AddressBook.AddGroup(smart.Result);
+            smart.Close();
+            int lakeview = AddressBook.Contacts.Count(c => c.Addresses.Any(a => a.Value.Contains("Lakeview")));
+            Expect(AddressBook.Count(smart.Result.Id) == lakeview && lakeview > 3, $"smart group has {AddressBook.Count(smart.Result.Id)}, expected {lakeview}");
+            var month = new ContactGroup { RuleField = "birthday-month", RuleValue = "mar" };
+            Expect(AddressBook.Contacts.Where(month.Matches).Select(c => c.Id).Contains("sam-ellis"), "birthday month rule");
+            Expect(ContactGroup.MonthNumber("December") == 12 && ContactGroup.MonthNumber("3") == 3 && ContactGroup.MonthNumber("xyz") == 0, "month names");
+
+            AddressBook.DeleteGroup(club);
+            Expect(AddressBook.AllGroups.Count == groups + 1 && AddressBook.Find("maya-chen")!.Groups.All(g => g != club.Id) && AddressBook.Find("maya-chen")!.Deleted == null, "deleting a group keeps its people");
+            AddressBook.DeleteGroup(smart.Result);
+            Expect(AddressBook.AllGroups.Count == groups, "delete smart group");
+        });
+
+        await Check("name order and sorting", () =>
+        {
+            var maya = AddressBook.Find("maya-chen")!;
+            NameFormat.LastFirst = true;
+            Expect(maya.Name == "Chen, Maya" && maya.FullName == "Maya Chen", maya.Name);
+            NameFormat.LastFirst = false;
+            NameFormat.SortBy = "first";
+            Expect(AddressBook.InGroup("all").First().SortKey.StartsWith("Ace") && AddressBook.InGroup("work").First().First == "Ben", "sort by first name");
+            NameFormat.SortBy = "last";
+        });
+
+        AddressBook.LoadSampleInMemory();
+
         foreach (var mode in new[] { AppTheme.Light, AppTheme.Dark })
         {
             App.ApplyTheme(mode);
@@ -139,6 +273,7 @@ public static class SelfTest
                     window.GoTo(module.Key, force: true);
                     await Idle();
                     Expect(window.CurrentPage != null, "no page");
+                    Expect(module.IsComingSoon == window.CurrentPage is ComingSoonView, $"{module.Title}: page type {window.CurrentPage?.GetType().Name}");
                 });
 
             foreach (var g in Groups.All)
@@ -182,6 +317,7 @@ public static class SelfTest
             Expect(AddressBook.Count("favorites") == favs - 1 && !maya.Favorite, "unfavorite");
             AddressBook.ToggleFavorite(maya);
             Expect(AddressBook.Count("favorites") == favs && maya.Favorite, "favorite again");
+            Expect(AddressBook.Count("all") == AddressBook.Contacts.Count, "all contacts");
 
             // Opening someone from another group switches to All contacts.
             window.OpenGroup("work");
@@ -222,6 +358,20 @@ public static class SelfTest
             int expected = AddressBook.Contacts.Count(c => c.Birthday != null) + AddressBook.Contacts.Count(c => c.Anniversary != null);
             Expect(b.Upcoming.Count == expected, $"{b.Upcoming.Count} of {expected}");
             Expect(b.Upcoming.All(u => u.DaysAway is >= 0 and < 366), "a date outside the next year");
+        });
+
+        await Check("Groups and Trash pages", async () =>
+        {
+            window.GoTo("groups", force: true);
+            await Idle();
+            var g = window.CurrentPage as GroupsView ?? throw new InvalidOperationException("Groups not shown");
+            Expect(g.Cards == AddressBook.AllGroups.Count, $"{g.Cards} cards");
+            AddressBook.MoveToTrash(AddressBook.Find("pizza")!);
+            window.GoTo("trash", force: true);
+            await Idle();
+            var t = window.CurrentPage as TrashView ?? throw new InvalidOperationException("Trash not shown");
+            Expect(t.Count == 1, $"{t.Count} in the Trash");
+            AddressBook.Restore(AddressBook.Find("pizza")!);
         });
 
         Write(_failures == 0 ? "All checks passed." : $"{_failures} check(s) failed.");

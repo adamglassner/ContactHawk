@@ -118,6 +118,23 @@ ICONS = [
     ('ArrowLeft', 'arrow_left'),
     ('TaskList', 'task_list_square_ltr'),
     ('Diversity', 'diversity'),
+    ('Keyboard', 'keyboard'),
+    ('Print', 'print'),
+    ('Undo', 'arrow_undo'),
+    ('Wand', 'wand'),
+    ('PlugConnected', 'plug_connected'),
+    ('PlugDisconnected', 'plug_disconnected'),
+    ('PersonSync', 'person_sync'),
+    ('CloudOff', 'cloud_off'),
+    ('PeopleAdd', 'people_add'),
+    ('PersonDelete', 'person_delete'),
+    ('CalendarAdd', 'calendar_add'),
+    ('ShieldCheck', 'shield_checkmark'),
+    ('WindowNew', 'window_new'),
+    ('Broom', 'broom'),
+    ('DocumentText', 'document_text'),
+    ('Table', 'table'),
+    ('Pin', 'pin'),
 ]
 CP = {name: 0xE000 + i for i, (name, _) in enumerate(ICONS)}
 

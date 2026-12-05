@@ -116,6 +116,11 @@ public static class Ui
             Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), Background = Hex(c.Color),
             VerticalAlignment = VerticalAlignment.Center,
         };
+        if (Photos.Image(c.Photo) is ImageSource photo)
+        {
+            circle.Background = new ImageBrush(photo) { Stretch = Stretch.UniformToFill };
+            return circle;
+        }
         circle.Child = c.IsBusiness
             ? new TextBlock { Text = Ic.Building, Style = S("Icon"), FontSize = size * 0.44, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center }
             : new TextBlock { Text = c.Initials, FontSize = size * 0.38, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };

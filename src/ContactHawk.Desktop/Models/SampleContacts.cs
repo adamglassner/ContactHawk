@@ -1,7 +1,7 @@
 namespace ContactHawk.Models;
 
 /// <summary>
-/// The preview's made-up address book: 28 people and businesses for an invented owner, Jordan Ellis. Every name,
+/// The made-up sample address book: 28 people and businesses for an invented owner, Jordan Ellis. Every name,
 /// number, address and email is made up (phone numbers use the fictional 555-01xx range, emails use example.com).
 /// </summary>
 public static class SampleContacts
@@ -14,6 +14,18 @@ public static class SampleContacts
     private static Labeled Home(string v) => new("Home", v);
     private static Labeled Work(string v) => new("Work", v);
     private static Labeled Personal(string v) => new("Personal", v);
+
+    /// <summary>The sample's groups (ids match the contacts' group lists) and one smart group.</summary>
+    public static List<ContactGroup> BuildGroups() =>
+    [
+        new() { Id = "family", Name = "Family", Glyph = Ic.HomePerson, Color = "#E8654F" },
+        new() { Id = "friends", Name = "Friends", Glyph = Ic.PersonHeart, Color = "#D2477A" },
+        new() { Id = "work", Name = "Work", Glyph = Ic.Briefcase, Color = "#2D7DD2" },
+        new() { Id = "neighbors", Name = "Neighbors", Glyph = Ic.Home, Color = "#1F8A70" },
+        new() { Id = "school", Name = "School", Glyph = Ic.Community, Color = "#C77A12" },
+        new() { Id = "services", Name = "Services", Glyph = Ic.Building, Color = "#5F6B7A" },
+        new() { Id = "harborline", Name = "Harborline coworkers", Glyph = Ic.Briefcase, Color = "#7B4FC9", RuleField = "company", RuleValue = "Harborline" },
+    ];
 
     public static List<Contact> Build() =>
     [
@@ -88,7 +100,7 @@ public static class SampleContacts
             Phones = [Mobile("(614) 555-0131")],
             Emails = [Personal("dev.patel@example.com")],
             Company = "Brightwater Brewing", JobTitle = "Head Brewer",
-            Birthday = D(1, 5, 5), Groups = ["friends"],
+            Birthday = D(4, 5, 5), Groups = ["friends"],
             Notes = "Fantasy football league commissioner.",
             Created = Ago(640), Modified = Ago(90),
         },
@@ -129,7 +141,7 @@ public static class SampleContacts
             Emails = [Work("nina.alvarez@harborline.example.com")],
             Addresses = [Work("500 Commerce Parkway, Suite 1200\nLakeview, OH 43215")],
             Company = "Harborline Systems", JobTitle = "IT Manager",
-            Birthday = D(1, 6, 8), Groups = ["work"], Notes = "My manager. Weekly 1:1 on Wednesdays.",
+            Birthday = D(4, 6, 8), Groups = ["work"], Notes = "My manager. Weekly 1:1 on Wednesdays.",
             Created = Ago(780), Modified = Ago(14),
         },
         new()

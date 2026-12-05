@@ -43,12 +43,14 @@ public sealed class ContactsView : UserControl
 
         var head = new StackPanel { Margin = new Thickness(22, 24, 22, 12) };
         var titleRow = new DockPanel();
-        var add = Ui.SoonButton("Adding contacts", Ic.PersonAdd, null, "IconButton", "New contact (Ctrl+N)");
-        add.FontSize = 15;
+        var add = new Button { Style = Ui.S("IconButton"), ToolTip = "New contact (Ctrl+N)", Content = Ui.Icon(Ic.PersonAdd, 15) };
+        System.Windows.Automation.AutomationProperties.SetName(add, "New contact");
+        add.Click += (_, _) => ContactActions.New(Group);
         DockPanel.SetDock(add, Dock.Right);
         titleRow.Children.Add(add);
-        var sort = Ui.SoonButton("Sorting by first name", Ic.Sort, null, "IconButton", "Sort");
-        sort.FontSize = 15;
+        var sort = new Button { Style = Ui.S("IconButton"), ToolTip = "Sort", Content = Ui.Icon(Ic.Sort, 15) };
+        System.Windows.Automation.AutomationProperties.SetName(sort, "Sort");
+        sort.Click += (_, _) => SortMenu(sort);
         sort.Margin = new Thickness(0, 0, 6, 0);
         DockPanel.SetDock(sort, Dock.Right);
         titleRow.Children.Add(sort);
@@ -164,6 +166,26 @@ public sealed class ContactsView : UserControl
     {
         var sp = new StackPanel { Margin = new Thickness(20, 50, 20, 0), HorizontalAlignment = HorizontalAlignment.Center };
         bool searching = _search.Text.Length > 0;
+        if (!searching && AddressBook.Contacts.Count == 0)
+        {
+            sp.Children.Add(Ui.Icon(Ic.ContactCard, 30, "Brush.Accent").Also(i => i.HorizontalAlignment = HorizontalAlignment.Center));
+            sp.Children.Add(Ui.Text("Your address book is empty", size: 15, weight: FontWeights.SemiBold).Also(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 10, 0, 4); }));
+            sp.Children.Add(Ui.Wrap("Add someone, bring your contacts in from your phone, Google or Outlook, or try the sample contacts.", muted: true).Also(t => { t.TextAlignment = TextAlignment.Center; t.Margin = new Thickness(0, 0, 0, 14); }));
+            void Btn(string glyph, string text, bool primary, Action click)
+            {
+                var b = new Button { Style = Ui.S(primary ? "PrimaryButton" : "GhostButton"), Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Stretch };
+                var r = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+                r.Children.Add(Ui.Icon(glyph, 14).Also(i => i.Margin = new Thickness(0, 0, 8, 0)));
+                r.Children.Add(new TextBlock { Text = text });
+                b.Content = r;
+                b.Click += (_, _) => click();
+                sp.Children.Add(b);
+            }
+            Btn(Ic.PersonAdd, "Add a contact", true, () => ContactActions.New(Group));
+            Btn(Ic.Import, "Import contacts", false, () => MainWindow.Instance?.GoTo("import"));
+            Btn(Ic.People, "Try the sample contacts", false, () => { int n = AddressBook.AddSample(); Toaster.Show($"{n} sample contacts added. Delete them any time."); });
+            return sp;
+        }
         sp.Children.Add(Ui.Icon(searching ? Ic.Search : Groups.Glyph(Group), 28, "Brush.Accent").Also(i => i.HorizontalAlignment = HorizontalAlignment.Center));
         sp.Children.Add(Ui.Text(searching ? "No matches" : "Nobody here yet", size: 15, weight: FontWeights.SemiBold).Also(t => { t.HorizontalAlignment = HorizontalAlignment.Center; t.Margin = new Thickness(0, 10, 0, 4); }));
         sp.Children.Add(Ui.Wrap(searching ? $"Nobody in {Groups.Title(Group).ToLowerInvariant()} matches \"{_search.Text}\"."
@@ -235,7 +257,7 @@ public sealed class ContactsView : UserControl
         foreach (var r in c.Related)
             fields.Children.Add(RelatedRow(r));
         if (fields.Children.Count == 0)
-            fields.Children.Add(Row("Details", Value("No phone, email or address yet."), Ui.SoonButton("Editing contacts", Ic.Pencil, null, "BaseButton", "Add details")));
+            fields.Children.Add(Row("Details", Value("No phone, email or address yet."), ActionButton(Ic.Pencil, "Add details", () => ContactActions.Edit(c))));
         if (fields.Children[0] is Border first) first.BorderThickness = new Thickness(0);
         sp.Children.Add(Ui.Card(fields, new Thickness(22, 6, 22, 6)).Also(card => card.Margin = new Thickness(0, 0, 0, 16)));
 
@@ -275,10 +297,17 @@ public sealed class ContactsView : UserControl
             Toaster.Show(c.Favorite ? $"{c.Name} added to favorites." : $"{c.Name} removed from favorites.");
         };
         actions.Children.Add(fav);
-        actions.Children.Add(Ui.SoonButton("Editing contacts", Ic.Pencil, "Edit").Also(b => b.Margin = new Thickness(0, 0, 8, 0)));
+        var edit = new Button { Style = Ui.S("GhostButton"), ToolTip = "Edit (Ctrl+E)", Margin = new Thickness(0, 0, 8, 0) };
+        var er = new StackPanel { Orientation = Orientation.Horizontal };
+        er.Children.Add(Ui.Icon(Ic.Pencil, 15).Also(i => i.Margin = new Thickness(0, 0, 7, 0)));
+        er.Children.Add(new TextBlock { Text = "Edit", VerticalAlignment = VerticalAlignment.Center });
+        edit.Content = er;
+        System.Windows.Automation.AutomationProperties.SetName(edit, "Edit");
+        edit.Click += (_, _) => ContactActions.Edit(c);
+        actions.Children.Add(edit);
         var more = new Button { Style = Ui.S("IconButton"), ToolTip = "More", Content = Ui.Icon(Ic.More, 16) };
         System.Windows.Automation.AutomationProperties.SetName(more, "More");
-        more.Click += (_, _) => MoreMenu(more);
+        more.Click += (_, _) => MoreMenu(more, c);
         actions.Children.Add(more);
         DockPanel.SetDock(actions, Dock.Right);
         dock.Children.Add(actions);
@@ -297,22 +326,40 @@ public sealed class ContactsView : UserControl
         return dock;
     }
 
-    private static void MoreMenu(Button anchor)
+    private static void MoreMenu(Button anchor, Contact c)
     {
         var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        void Add(string glyph, string header, string feature)
+        void Add(string glyph, string header, Action click)
         {
             var mi = new MenuItem { Header = Ui.MenuHeader(glyph, header) };
-            mi.Click += (_, _) => Toaster.Soon(feature);
+            mi.Click += (_, _) => click();
             menu.Items.Add(mi);
         }
-        Add(Ic.ContactGroup, "Add to group…", "Changing groups");
-        Add(Ic.Share, "Share contact card (.vcf)…", "Sharing contact cards");
-        Add(Ic.QrCode, "Show QR code", "Contact QR codes");
-        Add(Ic.Merge, "Merge with…", "Merging contacts");
-        Add(Ic.Export, "Export…", "Exporting contacts");
+        Add(Ic.ContactGroup, "Groups…", () => ContactActions.EditGroups(c));
+        Add(c.Favorite ? Ic.Star : Ic.Star, c.Favorite ? "Remove from favorites" : "Add to favorites", () => AddressBook.ToggleFavorite(c));
+        Add(Ic.Copy, "Duplicate", () => ContactActions.Duplicate(c));
+        Add(Ic.Share, "Share contact card (.vcf)…", () => Toaster.Soon("Sharing contact cards"));
+        Add(Ic.QrCode, "Show QR code", () => Toaster.Soon("Contact QR codes"));
+        Add(Ic.Merge, "Merge with…", () => Toaster.Soon("Merging contacts"));
         menu.Items.Add(new Separator());
-        Add(Ic.Delete, "Move to Trash", "Deleting contacts");
+        Add(Ic.Delete, "Move to Trash   Del", () => ContactActions.Trash(c));
+        menu.IsOpen = true;
+    }
+
+    private static void SortMenu(Button anchor)
+    {
+        var menu = new ContextMenu { PlacementTarget = anchor, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var (key, label) in new[] { ("last", "Last name"), ("first", "First name"), ("company", "Company") })
+        {
+            var mi = new MenuItem { Header = ContactActions.CheckHeader(NameFormat.SortBy == key, "Sort by " + label.ToLowerInvariant()) };
+            var k = key;
+            mi.Click += (_, _) => { App.Settings.SortBy = k; App.Settings.Save(); NameFormat.SortBy = k; AddressBook.Refresh(); };
+            menu.Items.Add(mi);
+        }
+        menu.Items.Add(new Separator());
+        var order = new MenuItem { Header = ContactActions.CheckHeader(NameFormat.LastFirst, "Show last name first") };
+        order.Click += (_, _) => { bool v = !NameFormat.LastFirst; App.Settings.LastNameFirst = v; App.Settings.Save(); NameFormat.LastFirst = v; AddressBook.Refresh(); };
+        menu.Items.Add(order);
         menu.IsOpen = true;
     }
 

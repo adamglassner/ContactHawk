@@ -108,4 +108,21 @@ public static class Ic
     public const string ArrowLeft = "\uE065"; // arrow_left
     public const string TaskList = "\uE066"; // task_list_square_ltr
     public const string Diversity = "\uE067"; // diversity
+    public const string Keyboard = "\uE068"; // keyboard
+    public const string Print = "\uE069"; // print
+    public const string Undo = "\uE06A"; // arrow_undo
+    public const string Wand = "\uE06B"; // wand
+    public const string PlugConnected = "\uE06C"; // plug_connected
+    public const string PlugDisconnected = "\uE06D"; // plug_disconnected
+    public const string PersonSync = "\uE06E"; // person_sync
+    public const string CloudOff = "\uE06F"; // cloud_off
+    public const string PeopleAdd = "\uE070"; // people_add
+    public const string PersonDelete = "\uE071"; // person_delete
+    public const string CalendarAdd = "\uE072"; // calendar_add
+    public const string ShieldCheck = "\uE073"; // shield_checkmark
+    public const string WindowNew = "\uE074"; // window_new
+    public const string Broom = "\uE075"; // broom
+    public const string DocumentText = "\uE076"; // document_text
+    public const string Table = "\uE077"; // table
+    public const string Pin = "\uE078"; // pin
 }

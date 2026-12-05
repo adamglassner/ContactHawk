@@ -45,6 +45,7 @@ public partial class MainWindow : Window
         };
 
         GoTo(App.StartPage ?? "home");
+        UpdateStorageCard();
     }
 
     // ----- Navigation -----
@@ -84,6 +85,9 @@ public partial class MainWindow : Window
             "home" => new HomeView(),
             "contacts" => new ContactsView(Group, SelectedContactId),
             "birthdays" => new BirthdaysView(),
+            "groups" => new GroupsView(),
+            "trash" => new TrashView(),
+            "settings" => new SettingsView(),
             _ => new ComingSoonView(module),
         };
         SetPage(page);
@@ -146,7 +150,6 @@ public partial class MainWindow : Window
         foreach (var g in Groups.All)
         {
             int count = AddressBook.Count(g.Key);
-            if (count == 0 && g.Key != "favorites") continue;
             bool current = g.Key == Group && _currentKey == "contacts";
             var row = new DockPanel();
             var n = new TextBlock { Text = count.ToString(), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center };
@@ -164,8 +167,24 @@ public partial class MainWindow : Window
             var b = new Button
             {
                 Style = (Style)FindResource("SidebarButton"), Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Padding = new Thickness(14, 8, 14, 8), ToolTip = $"{g.Title}: {count} {(count == 1 ? "person" : "people")}",
+                Padding = new Thickness(14, 8, 14, 8),
+                ToolTip = g.Group is { IsSmart: true } sg ? $"{g.Title} (smart group: {sg.RuleText}): {count} {(count == 1 ? "person" : "people")}" : $"{g.Title}: {count} {(count == 1 ? "person" : "people")}",
             };
+            if (g.Group != null)
+            {
+                var grp = g.Group;
+                var menu = new ContextMenu();
+                var open = new MenuItem { Header = Ui.MenuHeader(Ic.People, "Open") };
+                open.Click += (_, _) => OpenGroup(grp.Id);
+                var add = new MenuItem { Header = Ui.MenuHeader(Ic.PersonAdd, "New contact in this group"), IsEnabled = !grp.IsSmart };
+                add.Click += (_, _) => ContactActions.New(grp.Id);
+                var edit = new MenuItem { Header = Ui.MenuHeader(Ic.Pencil, "Edit group…") };
+                edit.Click += (_, _) => GroupsView.Edit(grp);
+                var del = new MenuItem { Header = Ui.MenuHeader(Ic.Delete, "Delete group…") };
+                del.Click += (_, _) => GroupsView.Delete(grp);
+                menu.Items.Add(open); menu.Items.Add(add); menu.Items.Add(edit); menu.Items.Add(new Separator()); menu.Items.Add(del);
+                b.ContextMenu = menu;
+            }
             if (current)
             {
                 b.SetResourceReference(BackgroundProperty, "Brush.SidebarSelected");
@@ -178,7 +197,30 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnAddressBookChanged(object? sender, EventArgs e) => BuildGroupList();
+    private void OnAddressBookChanged(object? sender, EventArgs e)
+    {
+        BuildGroupList();
+        UpdateStorageCard();
+        // The Contacts page refreshes itself; other pages are rebuilt so they show the change.
+        if (_currentKey != null && CurrentPage is not ContactsView && CurrentPage is not SettingsView && ModuleCatalog.Find(_currentKey) is ModuleInfo m) Show(m);
+    }
+
+    /// <summary>Rebuilds the current page and the sidebar (after settings that change how everything looks).</summary>
+    public void Refresh()
+    {
+        BuildGroupList();
+        if (_currentKey != null && ModuleCatalog.Find(_currentKey) is ModuleInfo m) Show(m);
+    }
+
+    /// <summary>The note at the bottom of the sidebar: where contacts are kept and when they last saved or synced.</summary>
+    public void UpdateStorageCard()
+    {
+        int n = AddressBook.Contacts.Count;
+        StorageTitle.Text = SyncService.IsConnected ? "Synced with your server" : AddressBook.InMemory ? "Sample address book" : "Stored on this PC";
+        SyncDetail.Text = SyncService.IsConnected
+            ? $"{n} contact{(n == 1 ? "" : "s")} · {SyncService.StatusText}"
+            : AddressBook.InMemory ? "Made-up contacts in memory only." : $"{n} contact{(n == 1 ? "" : "s")} · saved automatically";
+    }
 
     // ----- Sidebar buttons -----
 
@@ -191,9 +233,9 @@ public partial class MainWindow : Window
             item.Click += (_, _) => click();
             menu.Items.Add(item);
         }
-        Add(Ic.PersonAdd, "New contact   Ctrl+N", () => Toaster.Soon("Adding contacts"));
-        Add(Ic.Building, "New business", () => Toaster.Soon("Adding businesses"));
-        Add(Ic.ContactGroup, "New group", () => GoTo("groups"));
+        Add(Ic.PersonAdd, "New contact   Ctrl+N", () => ContactActions.New(_currentKey == "contacts" ? Group : null));
+        Add(Ic.ContactGroup, "New group", () => GroupsView.NewGroup(smart: false));
+        Add(Ic.Sparkle, "New smart group", () => GroupsView.NewGroup(smart: true));
         menu.Items.Add(new Separator());
         Add(Ic.Import, "Import contacts (vCard, CSV)…", () => GoTo("import"));
         Add(Ic.CloudSync, "Connect to ContactHawk Server…", () => GoTo("devices"));
@@ -220,7 +262,9 @@ public partial class MainWindow : Window
         {
             switch (e.Key)
             {
-                case Key.N: Toaster.Soon("Adding contacts"); e.Handled = true; break;
+                case Key.N: ContactActions.New(_currentKey == "contacts" ? Group : null); e.Handled = true; break;
+                case Key.E when CurrentPage is ContactsView { Selected: Contact sel }: ContactActions.Edit(sel); e.Handled = true; break;
+                case Key.I: GoTo("import"); e.Handled = true; break;
                 case Key.F: FocusSearch(); e.Handled = true; break;
                 case Key.B: GoTo("birthdays"); e.Handled = true; break;
                 case Key.OemComma: GoTo("settings"); e.Handled = true; break;
@@ -228,6 +272,12 @@ public partial class MainWindow : Window
         }
         else if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && CurrentPage is ContactsView v && v.HandleCopyShortcut(e.Key))
         {
+            e.Handled = true;
+        }
+        else if (Keyboard.Modifiers == ModifierKeys.None && e.Key == Key.Delete && Keyboard.FocusedElement is not TextBox
+                 && CurrentPage is ContactsView { Selected: Contact gone })
+        {
+            ContactActions.Trash(gone);
             e.Handled = true;
         }
         base.OnPreviewKeyDown(e);
@@ -247,6 +297,8 @@ public partial class MainWindow : Window
         ThemeLabel.Text = App.IsDark ? "Light mode" : "Dark mode";
         ThemeButton.ToolTip = App.IsDark ? "Switch to light mode" : "Switch to dark mode";
     }
+
+    public void SetDimmed(bool on) => DimOverlay.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
 
     // ----- Toast -----
 

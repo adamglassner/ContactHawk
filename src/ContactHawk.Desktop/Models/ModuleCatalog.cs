@@ -31,7 +31,7 @@ public static class ModuleCatalog
         Birthdays,
         new()
         {
-            Key = "groups", Title = "Groups", Glyph = Ic.ContactGroup,
+            Key = "groups", Title = "Groups", Glyph = Ic.ContactGroup, IsComingSoon = false,
             Tagline = "Make your own groups and smart groups that fill themselves.",
             Description = "The sample already sorts people into Family, Friends, Work, Neighbors, School and Services. Soon you'll be able to make, rename, color and delete your own groups, drag people into them, and set up smart groups that fill themselves (everyone at a company, everyone in a town, everyone with a birthday this month). Email or message a whole group at once through InboxHawk and RingHawk.",
             PrimaryAction = "New group",
@@ -123,7 +123,7 @@ public static class ModuleCatalog
         },
         new()
         {
-            Key = "trash", Title = "Trash", Glyph = Ic.Delete,
+            Key = "trash", Title = "Trash", Glyph = Ic.Delete, IsComingSoon = false,
             Tagline = "Deleted contacts, kept for 30 days.",
             Description = "Contacts you delete stay in the Trash for 30 days so you can bring them back, with everything they were linked to. Empty it yourself any time.",
             PrimaryAction = "Empty trash",
@@ -141,7 +141,7 @@ public static class ModuleCatalog
 
     public static readonly ModuleInfo Settings = new()
     {
-        Key = "settings", Title = "Settings", Glyph = Ic.Settings,
+        Key = "settings", Title = "Settings", Glyph = Ic.Settings, IsComingSoon = false,
         Tagline = "Where contacts are stored, name format, linked apps, appearance and more.",
         Description = "Choose where contacts are kept (this PC, a ContactHawk Server or both), how names are shown and sorted (first or last name first), the default phone number country and format, which Bytehawk apps can use your contacts, birthday reminders, light or dark mode, and keyboard shortcuts.",
         PrimaryAction = "Save",
