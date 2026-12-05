@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 (2026-12-05)
+
+Import & export, merge & clean up, sharing and reminders.
+
+- **Import** vCard (.vcf, versions 2.1, 3.0 and 4.0, from iPhone/iCloud, Google, Android and Outlook, photos included) and CSV (Google Contacts old and new, Outlook, and most other apps). A preview shows what's in the file and who you already have: merge them (adding any new details), skip them, or add them anyway. Put everyone in a group, and keep the file's own groups/labels. Drop contact files on the window to import them too.
+- **Export** everyone, favorites or a group to vCard, CSV for Google or CSV for Outlook.
+- **Print** an address list or 30-per-sheet mailing labels (opens in your browser; print or save as PDF).
+- **Merge & clean up:** finds people who are in your address book twice (same name, or the same email or phone with a matching name), merges them in one click or all at once (the extra copies go to the Trash), tidies phone numbers into one style for your country, and lists people with no way to reach them and contacts nobody has updated in 3 years. Merge any two contacts by hand from the More menu.
+- **Share a contact:** save their card as a .vcf, or show a QR code a phone's camera can scan.
+- **Birthday reminders:** birthdays and anniversaries coming up are shown once a day when ContactHawk starts (turn off or change how far ahead in Settings).
+
 ## 0.2.0 (2026-12-05)
 
 Your own address book.

@@ -42,6 +42,16 @@ public partial class MainWindow : Window
         {
             if (SelfTest.IsRunning) { Application.Current.Shutdown(await SelfTest.RunAsync(this)); return; }
             if (Screenshots.IsRunning) { Application.Current.Shutdown(await Screenshots.RunAsync(this)); return; }
+            if (AddressBook.Problem != null) Prompts.Info("About your address book", AddressBook.Problem, Ic.Warning);
+            await Dispatcher.InvokeAsync(ShowReminders, DispatcherPriority.ApplicationIdle);
+        };
+        // Contact files dropped anywhere on the window are imported.
+        AllowDrop = true;
+        Drop += (_, e) =>
+        {
+            if (e.Handled || e.Data.GetData(DataFormats.FileDrop) is not string[] files) return;
+            foreach (var f in files.Where(f => Importer.Extensions.Contains(System.IO.Path.GetExtension(f).ToLowerInvariant()))) ImportExportView.ImportFile(f);
+            e.Handled = true;
         };
 
         GoTo(App.StartPage ?? "home");
@@ -87,6 +97,8 @@ public partial class MainWindow : Window
             "birthdays" => new BirthdaysView(),
             "groups" => new GroupsView(),
             "trash" => new TrashView(),
+            "import" => new ImportExportView(),
+            "cleanup" => new CleanupView(),
             "settings" => new SettingsView(),
             _ => new ComingSoonView(module),
         };
@@ -296,6 +308,15 @@ public partial class MainWindow : Window
         ThemeGlyph.Text = App.IsDark ? Ic.Sun : Ic.Moon;
         ThemeLabel.Text = App.IsDark ? "Light mode" : "Dark mode";
         ThemeButton.ToolTip = App.IsDark ? "Switch to light mode" : "Switch to dark mode";
+    }
+
+    private void ShowReminders()
+    {
+        var due = RemindersDialog.Due(App.Settings);
+        if (due.Count == 0) return;
+        App.Settings.RemindersShown = DateTime.Today;
+        App.Settings.Save();
+        new RemindersDialog(due).ShowDialog();
     }
 
     public void SetDimmed(bool on) => DimOverlay.Visibility = on ? Visibility.Visible : Visibility.Collapsed;

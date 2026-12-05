@@ -88,6 +88,19 @@ public static class Ui
         return b;
     }
 
+    /// <summary>A button with an icon and text that runs <paramref name="click"/>.</summary>
+    public static Button MakeButton(string glyph, string text, bool primary, Action click)
+    {
+        var b = new Button { Style = S(primary ? "PrimaryButton" : "GhostButton") };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(Icon(glyph, 14).Also(i => i.Margin = new Thickness(0, 0, 8, 0)));
+        row.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+        b.Content = row;
+        System.Windows.Automation.AutomationProperties.SetName(b, text.TrimEnd('…'));
+        b.Click += (_, _) => click();
+        return b;
+    }
+
     /// <summary>A small square toolbar button (formatting bar, list header).</summary>
     public static Button ToolButton(string feature, string glyph, string? tooltip = null)
     {

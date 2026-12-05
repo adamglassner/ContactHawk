@@ -338,9 +338,9 @@ public sealed class ContactsView : UserControl
         Add(Ic.ContactGroup, "Groups…", () => ContactActions.EditGroups(c));
         Add(c.Favorite ? Ic.Star : Ic.Star, c.Favorite ? "Remove from favorites" : "Add to favorites", () => AddressBook.ToggleFavorite(c));
         Add(Ic.Copy, "Duplicate", () => ContactActions.Duplicate(c));
-        Add(Ic.Share, "Share contact card (.vcf)…", () => Toaster.Soon("Sharing contact cards"));
-        Add(Ic.QrCode, "Show QR code", () => Toaster.Soon("Contact QR codes"));
-        Add(Ic.Merge, "Merge with…", () => Toaster.Soon("Merging contacts"));
+        Add(Ic.Share, "Save contact card (.vcf)…", () => ContactActions.SaveCard(c));
+        Add(Ic.QrCode, "Show QR code", () => new QrDialog(c).ShowDialog());
+        Add(Ic.Merge, "Merge with…", () => ContactActions.MergeWith(c));
         menu.Items.Add(new Separator());
         Add(Ic.Delete, "Move to Trash   Del", () => ContactActions.Trash(c));
         menu.IsOpen = true;

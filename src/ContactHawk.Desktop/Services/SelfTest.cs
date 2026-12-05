@@ -262,6 +262,122 @@ public static class SelfTest
             NameFormat.SortBy = "last";
         });
 
+        await Check("vCard: write and read back everything", () =>
+        {
+            var all = AddressBook.Contacts;
+            string text = VCard.Write(all);
+            Expect(text.Split("BEGIN:VCARD").Length - 1 == all.Count, "one card each");
+            Expect(text.Split("\r\n").All(l => System.Text.Encoding.UTF8.GetByteCount(l) <= 75), "lines folded at 75 bytes");
+            var back = VCard.Read(text);
+            Expect(back.Count == all.Count, $"{back.Count} read back");
+            foreach (var (c, names) in back)
+            {
+                var o = all.First(x => x.FullName == c.FullName);
+                Expect(c.Phones.SequenceEqual(o.Phones), $"{o.Name}: phones {string.Join("|", c.Phones)}");
+                Expect(c.Emails.Select(e => e.Value).SequenceEqual(o.Emails.Select(e => e.Value)), $"{o.Name}: emails");
+                Expect(c.Addresses.Select(a => a.Value).SequenceEqual(o.Addresses.Select(a => a.Value)), $"{o.Name}: addresses {string.Join("|", c.Addresses.Select(a => a.Value))}");
+                Expect(c.Birthday == o.Birthday && c.Anniversary == o.Anniversary, $"{o.Name}: dates {c.Birthday} {c.Anniversary}");
+                Expect(c.Related.SequenceEqual(o.Related) && c.Websites.SequenceEqual(o.Websites), $"{o.Name}: related and websites");
+                Expect(c.Notes == o.Notes && c.Nickname == o.Nickname && c.Company == o.Company && c.JobTitle == o.JobTitle && c.Favorite == o.Favorite, $"{o.Name}: other details");
+                Expect(names.OrderBy(n => n).SequenceEqual(o.GroupNames.OrderBy(n => n)), $"{o.Name}: groups {string.Join(",", names)}");
+            }
+        });
+
+        await Check("vCard: other apps' files", () =>
+        {
+            const string apple = "BEGIN:VCARD\r\nVERSION:3.0\r\nN:Rivera;Ana;;;\r\nFN:Ana Rivera\r\nORG:Corner Café;\r\nitem1.TEL:(614) 555-0177\r\nitem1.X-ABLabel:_$!<Mobile>!$_\r\n" +
+                "EMAIL;type=INTERNET;type=HOME;type=pref:ana@example.com\r\nitem2.ADR;type=HOME:;;12 Oak St;Lakeview;OH;43210;USA\r\nBDAY;X-APPLE-OMIT-YEAR=1604:1604-07-09\r\n" +
+                "NOTE:Line one\\nLine two\\, with a comma\r\nCATEGORIES:Friends,Book club\r\nEND:VCARD\r\n";
+            var a = VCard.Read(apple).Single().Contact;
+            Expect(a.First == "Ana" && a.Last == "Rivera" && a.Company == "Corner Café", "names");
+            Expect(a.Phones.Single() == new Labeled("Mobile", "(614) 555-0177"), "Apple label");
+            Expect(a.Emails.Single() == new Labeled("Personal", "ana@example.com"), "email type");
+            Expect(a.Addresses.Single().Value == "12 Oak St\nLakeview, OH 43210\nUSA", a.Addresses.Single().Value);
+            Expect(a.Birthday is DateTime b && !Dates.HasYear(b) && b.Month == 7 && b.Day == 9, "omitted year");
+            Expect(a.Notes == "Line one\nLine two, with a comma", a.Notes);
+            const string old = "BEGIN:VCARD\nVERSION:2.1\nN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:M=C3=BCller;J=C3=BCrgen;;;\nTEL;CELL;PREF:+49 30 1234567\n" +
+                "TEL;HOME:030 7654321\nBDAY:19800215\nEND:VCARD\nBEGIN:VCARD\nVERSION:4.0\nFN:Kai Tanaka\nTEL;TYPE=work;VALUE=uri:tel:+81-3-1234-5678\nBDAY:--1103\nANNIVERSARY:20100605\nEND:VCARD";
+            var two = VCard.Read(old);
+            Expect(two.Count == 2, $"{two.Count} cards");
+            Expect(two[0].Contact.Last == "Müller" && two[0].Contact.First == "Jürgen", $"quoted-printable: {two[0].Contact.FullName}");
+            Expect(two[0].Contact.Phones[0].Label == "Mobile" && two[0].Contact.Phones[1].Label == "Home" && two[0].Contact.Birthday == new DateTime(1980, 2, 15), "2.1 types and date");
+            Expect(two[1].Contact.First == "Kai" && two[1].Contact.Last == "Tanaka", "name from FN only");
+            Expect(two[1].Contact.Phones.Single() == new Labeled("Work", "+81-3-1234-5678") && two[1].Contact.Birthday?.Month == 11 && two[1].Contact.Anniversary == new DateTime(2010, 6, 5), "4.0 uri, no-year date and anniversary");
+        });
+
+        await Check("CSV: Google and Outlook", () =>
+        {
+            var all = AddressBook.Contacts;
+            var google = CsvContacts.Read(CsvContacts.WriteGoogle(all));
+            Expect(google.Count == all.Count, $"Google: {google.Count}");
+            foreach (var (c, names) in google)
+            {
+                var o = all.First(x => x.FullName == c.FullName);
+                Expect(c.Phones.SequenceEqual(o.Phones) && c.Emails.Select(e => e.Value).SequenceEqual(o.Emails.Select(e => e.Value)), $"{o.Name}: phones and emails");
+                Expect(c.Addresses.Select(a => a.Value).SequenceEqual(o.Addresses.Select(a => a.Value)) && c.Birthday == o.Birthday, $"{o.Name}: address and birthday");
+                Expect(c.Favorite == o.Favorite && names.OrderBy(n => n).SequenceEqual(o.GroupNames.OrderBy(n => n)), $"{o.Name}: favorite and labels");
+            }
+            var outlook = CsvContacts.Read(CsvContacts.WriteOutlook(all));
+            Expect(outlook.Count == all.Count, $"Outlook: {outlook.Count}");
+            var sam = outlook.First(x => x.Contact.FullName == "Sam Ellis").Contact;
+            Expect(sam.Phones.Any(p => p.Label == "Mobile" && p.Value == "(614) 555-0101") && sam.Addresses.Single().Value == "418 Juniper Lane\nLakeview, OH 43210", $"Outlook parts: {sam.Addresses.FirstOrDefault()?.Value}");
+            Expect(sam.Birthday == new DateTime(1989, 3, 14) && sam.Related.Any(r => r.Name == "Jordan Ellis"), "Outlook dates and spouse");
+            var rows = CsvContacts.Parse("a,\"b, with comma\",\"say \"\"hi\"\"\"\r\n\"multi\nline\",x,\r\n");
+            Expect(rows.Count == 2 && rows[0][1] == "b, with comma" && rows[0][2] == "say \"hi\"" && rows[1][0] == "multi\nline" && rows[1][2] == "", "CSV quoting");
+        });
+
+        await Check("import: duplicates merge instead of doubling up", () =>
+        {
+            int before = AddressBook.Contacts.Count;
+            var again = VCard.Read(VCard.Write(AddressBook.Contacts));
+            again[0].Contact.Emails.Add(new Labeled("Work", "new.address@example.com"));
+            var r = Importer.Apply(again, DuplicateMode.Merge, null, makeGroups: true);
+            Expect(r.Added == 0 && r.Merged == before && AddressBook.Contacts.Count == before, $"added {r.Added}, merged {r.Merged}");
+            Expect(AddressBook.Contacts.Any(c => c.Emails.Any(e => e.Value == "new.address@example.com")), "a new detail was merged in");
+            var fresh = VCard.Read("BEGIN:VCARD\nVERSION:3.0\nN:Okonkwo;Ada;;;\nTEL:614-555-0188\nCATEGORIES:Book club\nEND:VCARD");
+            r = Importer.Apply(fresh, DuplicateMode.Merge, "friends", makeGroups: true);
+            var ada = AddressBook.Contacts.Single(c => c.First == "Ada");
+            Expect(r.Added == 1 && r.GroupsMade == 1 && ada.Groups.Contains("friends") && ada.GroupNames.Contains("Book club"), "new contact, group and file group");
+            r = Importer.Apply(VCard.Read(VCard.Write(ada)), DuplicateMode.Skip, null, makeGroups: false);
+            Expect(r.Skipped == 1 && r.Added == 0, "skip");
+        });
+
+        await Check("duplicates, merging and tidying", () =>
+        {
+            var maya = AddressBook.Find("maya-chen")!;
+            Expect(Cleanup.FindDuplicates(AddressBook.Contacts).Count == 0, "the sample has no duplicates (Linda and Robert share a home phone but aren't the same person)");
+            var twin = new Contact { First = "Maya", Last = "Chen", Phones = [new("Work", "614.555.0444")], Emails = [new("Personal", "MAYA.CHEN@example.com")], Notes = "Met at the park." };
+            var shortName = new Contact { First = "M", Last = "Chen", Emails = [new("Work", "maya.chen@example.com")] };
+            AddressBook.AddMany([twin, shortName]);
+            var sets = Cleanup.FindDuplicates(AddressBook.Contacts);
+            Expect(sets.Count == 1 && sets[0].Count == 3 && sets[0][0] == maya, $"{sets.Count} sets: {string.Join("; ", sets.Select(s => string.Join(",", s.Select(c => c.Name))))}");
+            Expect(Cleanup.Reason(maya, twin) == "Same name" && Cleanup.Reason(maya, shortName) == "Same email address", "reasons");
+            Cleanup.Merge(sets[0]);
+            Expect(maya.Phones.Any(p => p.Value == "614.555.0444") && maya.Emails.Count == 1 && maya.Notes.Contains("Met at the park."), $"merged details: {maya.Emails.Count} emails");
+            Expect(AddressBook.Trash.Count == 2 && Cleanup.FindDuplicates(AddressBook.Contacts).Count == 0, "the copies went to the Trash");
+            int untidy = Cleanup.UntidyNumbers(AddressBook.Contacts, "1").Count;
+            Expect(untidy >= 1, "614.555.0444 isn't tidy");
+            Expect(Cleanup.TidyNumbers(AddressBook.Contacts, "1") == untidy && maya.Phones.Any(p => p.Value == "(614) 555-0444"), "tidy");
+            Expect(Cleanup.UntidyNumbers(AddressBook.Contacts, "1").Count == 0, "everything tidy afterwards");
+        });
+
+        await Check("QR codes and reminders", () =>
+        {
+            var maya = AddressBook.Find("maya-chen")!;
+            string qr = QrCodes.ContactText(maya);
+            Expect(qr.Contains("FN:Maya Chen") && qr.Contains("(614) 555-0130") && !qr.Contains("PHOTO") && !qr.Contains("NOTE"), qr);
+            Expect(QrCodes.Image(qr).PixelWidth > 100, "QR image");
+            var s = new AppSettings { Reminders = true, ReminderDays = 7 };
+            var on = new DateTime(DateTime.Today.Year, 1, 15);
+            var due = RemindersDialog.Due(s, on);
+            Expect(due.All(u => (u.Next - on).TotalDays <= 7), "only the next 7 days");
+            s.RemindersShown = on;
+            Expect(RemindersDialog.Due(s, on).Count == 0, "once a day");
+            s.RemindersShown = null; s.Reminders = false;
+            Expect(RemindersDialog.Due(s, on).Count == 0, "off");
+            Expect(PrintPages.List(AddressBook.Contacts, "All contacts").Contains("Maya Chen") && PrintPages.Labels(AddressBook.Contacts).Contains("418 Juniper Lane"), "print pages");
+        });
+
         AddressBook.LoadSampleInMemory();
 
         foreach (var mode in new[] { AppTheme.Light, AppTheme.Dark })

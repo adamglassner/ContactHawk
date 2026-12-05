@@ -69,7 +69,7 @@ public static class ModuleCatalog
         },
         new()
         {
-            Key = "import", Title = "Import & export", Glyph = Ic.Import,
+            Key = "import", Title = "Import & export", Glyph = Ic.Import, IsComingSoon = false,
             Tagline = "Bring contacts in from your phone, Google, Outlook or a file, and back them up.",
             Description = "Import contacts from vCard (.vcf) files, CSV, Google Contacts, Outlook and iCloud exports, with a preview first and duplicates matched up before anything is added. Export everyone or a group to vCard or CSV, or print an address list or mailing labels (with PrintHawk).",
             PrimaryAction = "Import contacts",
@@ -87,7 +87,7 @@ public static class ModuleCatalog
         },
         new()
         {
-            Key = "cleanup", Title = "Merge & clean up", Glyph = Ic.Merge,
+            Key = "cleanup", Title = "Merge & clean up", Glyph = Ic.Merge, IsComingSoon = false,
             Tagline = "Find duplicates and fix messy numbers and missing details.",
             Description = "ContactHawk will spot people who are in your address book twice (same name, phone or email) and merge them in one click, keeping every detail. It also tidies phone number formats, finds contacts with no way to reach them, and lists details that look out of date.",
             PrimaryAction = "Scan now",

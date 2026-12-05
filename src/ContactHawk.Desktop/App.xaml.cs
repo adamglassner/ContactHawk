@@ -62,6 +62,8 @@ public partial class App : Application
 
         if (SelfTest.IsRunning) SelfTest.StartWatchdog();
 
+        // Older vCards use code pages like windows-1252.
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
         Settings = AppSettings.Load();
         ApplyTheme(Settings.Theme);
         Models.NameFormat.LastFirst = Settings.LastNameFirst;

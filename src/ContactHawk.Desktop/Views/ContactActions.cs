@@ -57,6 +57,32 @@ public static class ContactActions
         Toaster.Show($"Groups saved for {c.Name}.");
     }
 
+    /// <summary>Saves one contact as a .vcf file (to email, text or send to a phone).</summary>
+    public static void SaveCard(Contact c)
+    {
+        var dlg = new Microsoft.Win32.SaveFileDialog { Title = "Save contact card", FileName = c.FullName.Length > 0 ? c.FullName : "Contact", Filter = "vCard (*.vcf)|*.vcf" };
+        if (dlg.ShowDialog() != true) return;
+        try
+        {
+            ImportExportView.ExportTo(dlg.FileName, [c], "vcf");
+            Toaster.Show($"Saved {System.IO.Path.GetFileName(dlg.FileName)}.");
+        }
+        catch (Exception ex)
+        {
+            Prompts.Info("Couldn't save it", ex.Message, Ic.Warning);
+        }
+    }
+
+    /// <summary>Merges another contact into this one (picked from a list); the other goes to the Trash.</summary>
+    public static void MergeWith(Contact c)
+    {
+        var dlg = new PickContactDialog(c, $"Merge with {c.Name}", "Pick who to merge into them. Every detail is kept; the other contact goes to the Trash.", "Merge");
+        if (dlg.ShowDialog() != true || dlg.Chosen is not Contact other) return;
+        Cleanup.Merge([c, other], App.Settings.PhoneCountry);
+        Toaster.Show($"Merged {other.Name} into {c.Name}.");
+        MainWindow.Instance?.OpenContact(c);
+    }
+
     /// <summary>A menu header with a check mark in front when <paramref name="on"/>.</summary>
     public static StackPanel CheckHeader(bool on, string text)
     {
