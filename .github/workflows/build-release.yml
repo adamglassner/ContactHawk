@@ -63,8 +63,23 @@ jobs:
             exit 1
           }
 
-      - name: Self-test (sample contacts, dates, search, every page and group, both themes)
+      - name: Start a test ContactHawk Server (the self-test syncs with it)
         shell: pwsh
+        run: |
+          dotnet build server/ContactHawk.Server -c Release -o $env:RUNNER_TEMP\chserver | Out-Null
+          $env:CH_DATA = Join-Path $env:RUNNER_TEMP 'chserver-data'
+          $env:CH_PORT = '18593'
+          $env:CH_ADMIN_USERNAME = 'tester'
+          $env:CH_ADMIN_PASSWORD = 'tester-password-1'
+          Start-Process (Join-Path $env:RUNNER_TEMP 'chserver\ContactHawkServer.exe') -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'chserver.log') -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'chserver.err')
+          for ($i = 0; $i -lt 40; $i++) { try { Invoke-RestMethod http://localhost:18593/api/v1/info | Out-Null; Write-Host "Server is up"; break } catch { Start-Sleep 1 } }
+
+      - name: Self-test (sample contacts, import/export, links, sync with the test server, every page and group, both themes)
+        shell: pwsh
+        env:
+          CH_TEST_SERVER: http://localhost:18593
+          CH_TEST_USER: tester
+          CH_TEST_PASSWORD: tester-password-1
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'selftest.txt'
           $p = Start-Process dist/ContactHawk.exe -ArgumentList '--self-test', "`"$out`"" -PassThru
@@ -125,7 +140,7 @@ jobs:
           make_latest: true
           name: ContactHawk ${{ steps.ver.outputs.version }}
           body: |
-            ContactHawk ${{ steps.ver.outputs.version }} for Windows 10/11 (x64), the contacts app from Bytehawk Studio. This is an early preview of the shell: it opens a made-up sample address book of 28 people and businesses in groups. Browsing by group, search (names, numbers, emails, addresses, notes), favorites, copying details, related people and the Birthdays page work; adding and editing contacts, saving, syncing with ContactHawk Server and linking with the other Bytehawk apps are marked coming soon. See CHANGELOG.md for what changed.
+            ContactHawk ${{ steps.ver.outputs.version }} for Windows 10/11 (x64), the contacts app from Bytehawk Studio: your address book saved on your PC, with groups and smart groups, birthdays and reminders, import and export (vCard, Google and Outlook CSV), merge and clean up, links with the other Bytehawk apps, and optional sync through your own ContactHawk Server (server releases are tagged server-v…). See CHANGELOG.md for what changed.
 
             - **ContactHawk-${{ steps.ver.outputs.version }}-Setup.exe**: installer (Start Menu + optional desktop shortcut, uninstaller). Installs for just you by default, no administrator needed.
             - **ContactHawk-${{ steps.ver.outputs.version }}-win-x64.zip**: portable. Unzip and run `ContactHawk.exe`. No install or .NET needed.

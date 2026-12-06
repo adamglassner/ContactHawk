@@ -15,6 +15,10 @@ public sealed record ImportedContact(Contact Contact, List<string> GroupNames);
 /// </summary>
 public static partial class VCard
 {
+    /// <summary>Turns a vCard photo into the stored form. The app sets this to make a 256×256 JPEG; by default
+    /// (the server) the picture is kept as it is.</summary>
+    public static Func<byte[], string?> PhotoDecoder { get; set; } = bytes => Convert.ToBase64String(bytes);
+
     // ----- Reading -----
 
     public static List<ImportedContact> Read(string text)
@@ -352,7 +356,7 @@ public static partial class VCard
             }
             else if (data.StartsWith("http", StringComparison.OrdinalIgnoreCase)) return null; // links aren't downloaded
             if (data.Length < 100) return null;
-            return Photos.FromBytes(Convert.FromBase64String(data));
+            return PhotoDecoder(Convert.FromBase64String(data));
         }
         catch
         {
@@ -369,8 +373,12 @@ public static partial class VCard
         return sb.ToString();
     }
 
-    public static string Write(Contact c)
+    public static string Write(Contact c) => Write(c, null);
+
+    /// <summary>One vCard; <paramref name="groupName"/> turns group ids into names (default: this address book's groups).</summary>
+    public static string Write(Contact c, Func<string, string?>? groupName)
     {
+        groupName ??= id => Groups.Find(id)?.Name;
         var lines = new List<string> { "BEGIN:VCARD", "VERSION:3.0" };
         lines.Add($"N:{Esc(c.Last)};{Esc(c.First)};;;");
         lines.Add($"FN:{Esc(c.FullName)}");
@@ -406,7 +414,7 @@ public static partial class VCard
             lines.Add($"item{item}.X-ABLabel:{Esc(r.Label)}");
             item++;
         }
-        var groups = c.Groups.Select(Groups.Find).Where(g => g != null).Select(g => g!.Name).ToList();
+        var groups = c.Groups.Select(groupName).Where(g => g != null).Select(g => g!).ToList();
         if (groups.Count > 0) lines.Add("CATEGORIES:" + string.Join(",", groups.Select(Esc)));
         if (c.Notes.Length > 0) lines.Add($"NOTE:{Esc(c.Notes)}");
         if (c.Favorite) lines.Add("X-FAVORITE:1");

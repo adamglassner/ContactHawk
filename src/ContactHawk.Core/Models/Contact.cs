@@ -53,6 +53,12 @@ public sealed class Contact
     /// <summary>True when there are changes the server hasn't had yet.</summary>
     public bool Dirty { get; set; } = true;
 
+    /// <summary>The ContactHawk Server address book this contact syncs to; null keeps it on this PC only.</summary>
+    public string? BookId { get; set; }
+
+    /// <summary>The server address book it was in when it last synced (so moving it removes it from the old one).</summary>
+    public string? SyncedBook { get; set; }
+
     public static string NewId() => Guid.NewGuid().ToString("N")[..12];
 
     // ----- Derived -----

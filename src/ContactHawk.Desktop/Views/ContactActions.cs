@@ -13,7 +13,7 @@ public static class ContactActions
     {
         var dlg = new ContactEditor(null, group);
         if (dlg.ShowDialog() != true) return null;
-        AddressBook.Add(dlg.Result);
+        AddressBook.Add(dlg.Result, keepBookChoice: SyncService.IsConnected);
         Toaster.Show($"{dlg.Result.Name} added.");
         MainWindow.Instance?.OpenContact(dlg.Result);
         return dlg.Result;
@@ -24,6 +24,7 @@ public static class ContactActions
         var dlg = new ContactEditor(c);
         if (dlg.ShowDialog() != true) return;
         if (dlg.DeleteRequested) { Trash(c); return; }
+        if (SyncService.IsConnected) c.BookId = dlg.Result.BookId;
         AddressBook.Update(c, dlg.Result);
         Toaster.Show($"{c.Name} saved.");
     }

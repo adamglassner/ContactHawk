@@ -33,7 +33,7 @@ public sealed class HomeView : UserControl
         mid.Children.Add(GroupsCard().At(4));
         root.Children.Add(mid);
 
-        root.Children.Add(NextCard());
+        if (ModuleCatalog.Sidebar.Any(m => m.IsComingSoon)) root.Children.Add(NextCard());
         Content = root;
     }
 

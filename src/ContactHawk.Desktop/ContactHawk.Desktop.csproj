@@ -14,7 +14,7 @@
     <Authors>Bytehawk Studio</Authors>
     <Description>ContactHawk: a contacts app that keeps people on this PC or syncs them with your own server, and links with the other Bytehawk apps.</Description>
     <!-- Releasing: change this and push to main. CI builds, tests and publishes GitHub Release v<Version>. -->
-    <Version>0.4.0</Version>
+    <Version>0.5.0</Version>
     <Copyright>© 2026 Bytehawk Studio</Copyright>
     <!-- Lets the project at least restore/compile on non-Windows machines; the app itself is Windows-only. -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
@@ -28,8 +28,15 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Contacts, vCard, phone numbers and the sync protocol (shared with ContactHawk Server) -->
+    <ProjectReference Include="..\ContactHawk.Core\ContactHawk.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- QR codes for sharing a contact with a phone -->
     <PackageReference Include="QRCoder" Version="1.6.0" />
+    <!-- DPAPI: keeps this PC's ContactHawk Server sign-in encrypted for the Windows account -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup>

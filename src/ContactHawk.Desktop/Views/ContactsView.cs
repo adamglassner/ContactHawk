@@ -320,7 +320,7 @@ public sealed class ContactsView : UserControl
         var chips = new WrapPanel { Margin = new Thickness(0, 9, 0, 0) };
         foreach (var g in c.Groups)
             chips.Children.Add(Ui.Chip(Groups.Title(g), Groups.Glyph(g)).Also(ch => ch.Margin = new Thickness(0, 0, 6, 0)));
-        chips.Children.Add(Ui.Chip(c.AddressBook, Ic.Laptop).Also(ch => { ch.Margin = new Thickness(0, 0, 6, 0); ch.ToolTip = "Kept on this PC. Syncing with ContactHawk Server is coming soon."; }));
+        chips.Children.Add(Ui.Chip(c.AddressBook, c.BookId == null ? Ic.Laptop : Ic.CloudSync).Also(ch => { ch.Margin = new Thickness(0, 0, 6, 0); ch.ToolTip = c.BookId == null ? "Kept on this PC only." : "Syncs with your ContactHawk Server."; }));
         texts.Children.Add(chips);
         dock.Children.Add(texts);
         return dock;

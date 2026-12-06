@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 (2026-12-05)
+
+ContactHawk Server: sync between PCs, shared family address books and CardDAV for phones. Needs ContactHawk Server 1.0.0 (install it from Bytehawk Servers in the launcher, or see [server/](server/)).
+
+- **Devices & sync:** sign in to your own ContactHawk Server and your address book syncs with every PC signed in to it: a few seconds after each change, every five minutes and at start. Works offline and catches up later; if two PCs change the same contact, the newer edit wins. Choose whether the contacts already on this PC sync too. See and sign out your other devices, change your server password, or disconnect (everything stays on this PC).
+- **Address books:** each contact is in your own server address book, a shared one (like Family, made by the server's admin, with edit or view-only access), or kept on this PC only. Pick it in the contact editor.
+- **Groups sync** with your own address book; groups with the same name on two PCs are joined up the first time.
+- **Phones:** the server speaks CardDAV, so iPhone, Android (DAVx⁵), Mac and Thunderbird can sync with the same address books. The CardDAV address is on the Devices & sync page.
+- **ContactHawk Server 1.0.0** (new, in server/): accounts for each person, shared address books, CardDAV, and a web panel for people, address books, devices, activity, logs, pausing and backups. Windows service installer, Linux and Raspberry Pi (systemd) and Docker.
+
 ## 0.4.0 (2026-12-05)
 
 Bytehawk links: one address book for all your Bytehawk apps.

@@ -1,0 +1,22 @@
+[Unit]
+Description=ContactHawk Server (sync and CardDAV for ContactHawk contacts)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+User=contacthawk
+Group=contacthawk
+WorkingDirectory=/opt/contacthawk-server
+ExecStart=/opt/contacthawk-server/ContactHawkServer
+Environment=CH_DATA=/var/lib/contacthawk-server
+Environment=CH_PORT=8592
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/var/lib/contacthawk-server
+
+[Install]
+WantedBy=multi-user.target

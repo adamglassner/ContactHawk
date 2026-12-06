@@ -5,6 +5,10 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ContactHawk.Desktop", "src\ContactHawk.Desktop\ContactHawk.Desktop.csproj", "{8C8AB5CB-917E-4822-9099-7FB5CACBE772}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ContactHawk.Core", "src\ContactHawk.Core\ContactHawk.Core.csproj", "{5657D4DB-586B-4170-9BCC-0A7244F80582}"
+EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "ContactHawk.Server", "server\ContactHawk.Server\ContactHawk.Server.csproj", "{5C7624D2-9079-459C-9613-8D66E35F3EB6}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,5 +19,13 @@ Global
 		{8C8AB5CB-917E-4822-9099-7FB5CACBE772}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8C8AB5CB-917E-4822-9099-7FB5CACBE772}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{8C8AB5CB-917E-4822-9099-7FB5CACBE772}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5657D4DB-586B-4170-9BCC-0A7244F80582}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5657D4DB-586B-4170-9BCC-0A7244F80582}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5657D4DB-586B-4170-9BCC-0A7244F80582}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5657D4DB-586B-4170-9BCC-0A7244F80582}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5C7624D2-9079-459C-9613-8D66E35F3EB6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5C7624D2-9079-459C-9613-8D66E35F3EB6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5C7624D2-9079-459C-9613-8D66E35F3EB6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5C7624D2-9079-459C-9613-8D66E35F3EB6}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

@@ -86,6 +86,7 @@ public partial class App : Application
 
         // Older vCards use code pages like windows-1252.
         System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        VCard.PhotoDecoder = Photos.FromBytes;
         Settings = AppSettings.Load();
         ApplyTheme(Settings.Theme);
         Models.NameFormat.LastFirst = Settings.LastNameFirst;
@@ -93,6 +94,7 @@ public partial class App : Application
         if (SelfTest.IsRunning || Screenshots.IsRunning) AddressBook.LoadSampleInMemory();
         else AddressBook.Load();
         BytehawkLinks.Start();
+        SyncService.Start();
 
         // Last-resort safety net: report unexpected errors instead of closing the app.
         DispatcherUnhandledException += (_, args) =>

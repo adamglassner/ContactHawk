@@ -1,0 +1,15 @@
+# ContactHawk Server with Docker Compose:  docker compose up -d   then open http://<this machine>:8592
+services:
+  contacthawk:
+    image: ghcr.io/adamglassner/contacthawk-server:latest
+    container_name: contacthawk-server
+    restart: unless-stopped
+    ports:
+      - "8592:8592"
+    volumes:
+      - ./contacthawk-data:/data
+    environment:
+      # Optional: create the first admin here instead of on the web panel's setup page
+      # CH_ADMIN_USERNAME: admin
+      # CH_ADMIN_PASSWORD: change-me-please
+      TZ: America/New_York

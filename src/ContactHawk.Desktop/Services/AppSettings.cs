@@ -50,6 +50,9 @@ public sealed class AppSettings
     public long ServerCursor { get; set; }
     public DateTime? LastSync { get; set; }
 
+    /// <summary>The server address books this PC can use (from the last sync).</summary>
+    public List<ContactHawk.Sync.BookInfo> ServerBooks { get; set; } = [];
+
     // Window position and size, restored on the next start.
     public double? WindowLeft { get; set; }
     public double? WindowTop { get; set; }

@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -460,6 +461,74 @@ public static class SelfTest
             window.GoTo("links", force: true);
             await Idle();
             Expect((window.CurrentPage as LinksView)?.AppCards == BytehawkLinks.Apps.Count, "Links page");
+        });
+
+        string? testServer = Environment.GetEnvironmentVariable("CH_TEST_SERVER");
+        if (testServer == null) Write("SKIP  sync with ContactHawk Server (CH_TEST_SERVER isn't set)");
+        else await Check("sync with ContactHawk Server", async () =>
+        {
+            AddressBook.LoadSampleInMemory();
+            string user = Environment.GetEnvironmentVariable("CH_TEST_USER") ?? "tester", pass = Environment.GetEnvironmentVariable("CH_TEST_PASSWORD") ?? "";
+            Expect(await SyncService.ConnectAsync("http://nowhere.invalid:1", user, pass, true) is string offline && !SyncService.IsConnected, "an unreachable server is reported");
+            Expect(await SyncService.ConnectAsync(testServer, user, "wrong-password-1", true) is string wrong && wrong.Contains("match") && !SyncService.IsConnected, "wrong password");
+            string? err = await SyncService.ConnectAsync(testServer, user, pass, upload: true);
+            Expect(err == null && SyncService.IsConnected, $"connect: {err}");
+            string personal = SyncService.PersonalBook ?? throw new Exception("no personal book");
+            int count = AddressBook.Contacts.Count;
+            Expect(AddressBook.Contacts.All(c => c.BookId == personal && !c.Dirty && c.ServerRev > 0 && c.AddressBook == "My contacts"), "everything uploaded");
+            Expect(AddressBook.AllGroups.All(g => !g.Dirty && g.ServerRev > 0), "groups uploaded");
+
+            // A second PC (straight to the API)
+            using var other = new System.Net.Http.HttpClient { BaseAddress = new Uri(SyncService.NormalizeUrl(testServer)) };
+            var login = await (await System.Net.Http.Json.HttpClientJsonExtensions.PostAsJsonAsync(other, "/api/v1/login", new ContactHawk.Sync.LoginRequest(user, pass, "Second PC", "Windows", "test"), ContactHawk.Sync.Protocol.Json))
+                .Content.ReadFromJsonAsync<ContactHawk.Sync.LoginResponse>(ContactHawk.Sync.Protocol.Json);
+            other.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", login!.Token);
+            async Task<ContactHawk.Sync.SyncResponse> OtherSync(long cursor, params ContactHawk.Sync.SyncRecord[] changes) =>
+                (await (await System.Net.Http.Json.HttpClientJsonExtensions.PostAsJsonAsync(other, "/api/v1/sync", new ContactHawk.Sync.SyncRequest(cursor, [.. changes]), ContactHawk.Sync.Protocol.Json))
+                    .Content.ReadFromJsonAsync<ContactHawk.Sync.SyncResponse>(ContactHawk.Sync.Protocol.Json))!;
+            var o = await OtherSync(0);
+            Expect(o.Records.Count(r => r.Kind == "contact" && !r.Deleted) == count && o.Records.Count(r => r.Kind == "group") == AddressBook.AllGroups.Count, $"the other PC got {o.Records.Count} records");
+
+            var mayaRec = o.Records.Single(r => r.Id == "maya-chen");
+            var maya2 = ContactHawk.Sync.Protocol.ReadContact(mayaRec.Data)!;
+            maya2.Nickname = "Edited on the second PC";
+            maya2.Modified = DateTime.Now.AddSeconds(1);
+            var o2 = await OtherSync(o.Cursor, new ContactHawk.Sync.SyncRecord(personal, "contact", "maya-chen", 0, mayaRec.Rev, false, maya2.Modified, ContactHawk.Sync.Protocol.ContactData(maya2)));
+            Expect(o2.Conflicts.Count == 0, "second PC's edit");
+            Expect(await SyncService.SyncNowAsync(), SyncService.LastError ?? "");
+            Expect(AddressBook.Find("maya-chen")!.Nickname == "Edited on the second PC" && !AddressBook.Find("maya-chen")!.Dirty, "this PC got the edit");
+
+            var zoe = AddressBook.Find("zoe-whitman")!;
+            zoe.Notes = "Edited on this PC";
+            AddressBook.Commit(zoe);
+            var pizza = AddressBook.Find("pizza")!;
+            AddressBook.MoveToTrash(pizza);
+            AddressBook.DeleteForever(pizza);
+            var walt = AddressBook.Find("walt-jansen")!;
+            walt.BookId = null;
+            AddressBook.Commit(walt);
+            var club = new ContactGroup { Name = "Synced club" };
+            AddressBook.AddGroup(club);
+            Expect(await SyncService.SyncNowAsync(), SyncService.LastError ?? "");
+            Expect(AddressBook.Data.PendingDeletes.Count == 0 && !zoe.Dirty && walt.SyncedBook == null, "sent");
+            var o3 = await OtherSync(o2.Cursor);
+            Expect(ContactHawk.Sync.Protocol.ReadContact(o3.Records.Last(r => r.Id == "zoe-whitman").Data)!.Notes == "Edited on this PC", "edit reached the other PC");
+            Expect(o3.Records.Any(r => r.Id == "pizza" && r.Deleted) && o3.Records.Any(r => r.Id == "walt-jansen" && r.Deleted), "delete and on-this-PC-only reached the other PC");
+            Expect(o3.Records.Any(r => r.Kind == "group" && ContactHawk.Sync.Protocol.ReadGroup(r.Data)?.Name == "Synced club"), "new group reached the other PC");
+
+            // Deleted on the other PC
+            var sam = o.Records.Single(r => r.Id == "sam-ellis");
+            await OtherSync(o3.Cursor, new ContactHawk.Sync.SyncRecord(personal, "contact", "sam-ellis", 0, long.MaxValue, true, DateTime.Now, null));
+            Expect(await SyncService.SyncNowAsync() && AddressBook.Find("sam-ellis") == null, "deleted on the other PC");
+
+            var devices = await SyncService.DevicesAsync();
+            Expect(devices.Count >= 2 && devices.Count(d => d.ThisDevice) == 1, $"{devices.Count} devices");
+            window.GoTo("devices", force: true);
+            await Idle();
+            Expect(window.CurrentPage is DevicesView, "Devices & sync page when connected");
+
+            await SyncService.DisconnectAsync();
+            Expect(!SyncService.IsConnected && AddressBook.Contacts.All(c => c.BookId == null) && AddressBook.Contacts.Count == count - 2, "disconnect keeps everything on this PC");
         });
 
         AddressBook.LoadSampleInMemory();

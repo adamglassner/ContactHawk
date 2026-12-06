@@ -33,6 +33,7 @@ public partial class MainWindow : Window
         BuildGroupList();
 
         App.ThemeChanged += OnThemeChanged;
+        SyncService.StatusChanged += OnSyncStatus;
         AddressBook.Changed += OnAddressBookChanged;
         SourceInitialized += (_, _) => SystemTheme.ApplyTitleBar(this, App.IsDark);
         UpdateThemeButton();
@@ -101,6 +102,7 @@ public partial class MainWindow : Window
             "import" => new ImportExportView(),
             "cleanup" => new CleanupView(),
             "links" => new LinksView(),
+            "devices" => new DevicesView(),
             "settings" => new SettingsView(),
             _ => new ComingSoonView(module),
         };
@@ -225,6 +227,8 @@ public partial class MainWindow : Window
         BuildGroupList();
         if (_currentKey != null && ModuleCatalog.Find(_currentKey) is ModuleInfo m) Show(m);
     }
+
+    private void OnSyncStatus(object? sender, EventArgs e) => UpdateStorageCard();
 
     /// <summary>The note at the bottom of the sidebar: where contacts are kept and when they last saved or synced.</summary>
     public void UpdateStorageCard()
@@ -394,6 +398,7 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         App.ThemeChanged -= OnThemeChanged;
+        SyncService.StatusChanged -= OnSyncStatus;
         AddressBook.Changed -= OnAddressBookChanged;
         base.OnClosed(e);
         Application.Current.Shutdown();

@@ -5,7 +5,7 @@ e.g. Text="{x:Static m:Ic.Home}" in XAML or Ic.Home in code.
 
     python tools/make_icon_font.py <path to fluentui-system-icons/fonts>
 
-Output: src/ContactHawk.Desktop/Assets/Fonts/ContactHawkIcons-{Regular,Filled}.ttf and src/ContactHawk.Desktop/Models/Ic.cs
+Output: src/ContactHawk.Desktop/Assets/Fonts/ContactHawkIcons-{Regular,Filled}.ttf and src/ContactHawk.Core/Models/Ic.cs
 """
 import json, sys
 from fontTools import subset
@@ -197,4 +197,4 @@ if __name__ == '__main__':
     out = 'src/ContactHawk.Desktop/Assets/Fonts'
     build(src, 'Regular', 'ContactHawk Icons', out)
     build(src, 'Filled', 'ContactHawk Icons Filled', out)
-    write_constants('src/ContactHawk.Desktop/Models/Ic.cs')
+    write_constants('src/ContactHawk.Core/Models/Ic.cs')

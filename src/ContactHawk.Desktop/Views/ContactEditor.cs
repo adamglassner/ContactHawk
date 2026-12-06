@@ -25,6 +25,7 @@ public sealed class ContactEditor : DialogShell
     private readonly StackPanel _phones = new(), _emails = new(), _addresses = new(), _websites = new(), _related = new();
     private readonly DateInput _birthday, _anniversary;
     private readonly WrapPanel _groups = new();
+    private readonly ComboBox _book = new();
     private readonly Border _photo = new() { Width = 84, Height = 84, CornerRadius = new CornerRadius(42) };
     private readonly Button _removePhoto;
 
@@ -114,6 +115,18 @@ public sealed class ContactEditor : DialogShell
             _groups.Children.Add(new CheckBox { Content = g.Name, Tag = g.Id, IsChecked = _work.Groups.Contains(g.Id), Margin = new Thickness(0, 2, 18, 6) });
         if (plain.Count == 0) _groups.Children.Add(Ui.Text("No groups yet. Make one on the Groups page.", muted: true));
         AddField("Groups", _groups, "Smart groups fill themselves, so they aren't listed here.");
+
+        // ----- Where it's kept (when this PC syncs with a ContactHawk Server) -----
+        if (SyncService.IsConnected)
+        {
+            _book.Items.Add(new ComboBoxItem { Content = "On this PC only (not synced)", Tag = null });
+            string? current = IsNew ? SyncService.DefaultBook : _work.BookId;
+            foreach (var b in SyncService.Books.Where(b => b.CanEdit || b.Id == current))
+                _book.Items.Add(new ComboBoxItem { Content = b.Personal ? "My contacts (synced)" : $"{b.Name} (shared with {b.Members - 1} other{(b.Members == 2 ? "" : "s")})", Tag = b.Id });
+            _book.SelectedItem = _book.Items.OfType<ComboBoxItem>().FirstOrDefault(i => (string?)i.Tag == current) ?? _book.Items[0];
+            System.Windows.Automation.AutomationProperties.SetName(_book, "Address book");
+            AddField("Address book", _book, "Shared address books are seen by everyone the server's admin added to them.");
+        }
 
         _notes.Text = _work.Notes;
         System.Windows.Automation.AutomationProperties.SetName(_notes, "Notes");
@@ -303,6 +316,7 @@ public sealed class ContactEditor : DialogShell
         var smartOrMissing = _work.Groups.Where(id => _groups.Children.OfType<CheckBox>().All(cb => (string)cb.Tag != id));
         _work.Groups = _groups.Children.OfType<CheckBox>().Where(cb => cb.IsChecked == true).Select(cb => (string)cb.Tag).Concat(smartOrMissing).Distinct().ToList();
         _work.Notes = _notes.Text.Trim();
+        if (SyncService.IsConnected && _book.SelectedItem is ComboBoxItem bookItem) _work.BookId = bookItem.Tag as string;
         _work.Favorite = _favorite.IsChecked == true;
         return null;
     }

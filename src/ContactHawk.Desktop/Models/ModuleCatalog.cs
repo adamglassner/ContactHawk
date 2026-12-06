@@ -105,7 +105,7 @@ public static class ModuleCatalog
         },
         new()
         {
-            Key = "devices", Title = "Devices & sync", Glyph = Ic.CloudSync,
+            Key = "devices", Title = "Devices & sync", Glyph = Ic.CloudSync, IsComingSoon = false,
             Tagline = "Keep contacts on this PC, or sync them through your own ContactHawk Server.",
             Description = "Your contacts are yours: by default they stay in a file on this PC and nothing leaves it. If you'd like them on every device, connect to a ContactHawk Server you host yourself (Windows, Linux or Docker, like the other Bytehawk servers) and they sync both ways, work offline and catch up later. CardDAV support means phones and other apps can sync with it too, and shared address books let the family keep one list.",
             PrimaryAction = "Connect to a server",

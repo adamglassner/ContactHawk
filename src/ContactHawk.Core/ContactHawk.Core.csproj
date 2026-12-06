@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Shared by the ContactHawk app and ContactHawk Server: contacts and groups, vCard, phone numbers, dates and the
+       sync protocol. No Windows-only code here. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>ContactHawk</RootNamespace>
+    <AssemblyName>ContactHawk.Core</AssemblyName>
+    <Company>Bytehawk Studio</Company>
+    <Copyright>© 2026 Bytehawk Studio</Copyright>
+  </PropertyGroup>
+
+</Project>
