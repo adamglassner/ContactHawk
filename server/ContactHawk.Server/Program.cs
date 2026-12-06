@@ -151,9 +151,20 @@ app.Lifetime.ApplicationStarted.Register(() =>
 
 if (selfTest)
 {
-    await app.StartAsync();
-    int failures = await ServerSelfTest.RunAsync($"http://127.0.0.1:{config.Port}");
-    await app.StopAsync();
+    int failures;
+    try
+    {
+        await app.StartAsync();
+        failures = await ServerSelfTest.RunAsync($"http://127.0.0.1:{config.Port}");
+        await app.StopAsync();
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"::error::Server self-test crashed: {ex.GetType().Name}: {ex.Message.Replace("\n", " ")}");
+        Console.WriteLine(ex);
+        failures = 99;
+    }
+    foreach (var line in logBuffer.Lines().Take(20)) Console.WriteLine(line);
     try { Directory.Delete(selfTestData!, true); } catch { }
     return failures;
 }

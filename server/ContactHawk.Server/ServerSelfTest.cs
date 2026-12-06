@@ -17,7 +17,14 @@ public static class ServerSelfTest
     private static async Task Check(string what, Func<Task> test)
     {
         try { await test(); Console.WriteLine($"PASS  {what}"); }
-        catch (Exception ex) { _failures++; Console.WriteLine($"FAIL  {what}: {ex.Message}"); }
+        catch (Exception ex)
+        {
+            _failures++;
+            Console.WriteLine($"FAIL  {what}: {ex.Message}");
+            // Shows up as an annotation on GitHub Actions
+            if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+                Console.WriteLine($"::error::Server self-test FAIL {what}: {ex.Message.Replace("\r", " ").Replace("\n", " ")[..Math.Min(ex.Message.Length, 900)]}");
+        }
     }
 
     private static void Expect(bool ok, string message) { if (!ok) throw new Exception(message); }
