@@ -66,13 +66,21 @@ jobs:
       - name: Start a test ContactHawk Server (the self-test syncs with it)
         shell: pwsh
         run: |
-          dotnet build server/ContactHawk.Server -c Release -o $env:RUNNER_TEMP\chserver | Out-Null
+          dotnet build server/ContactHawk.Server -c Release -o $env:RUNNER_TEMP\chserver
+          if ($LASTEXITCODE) { Write-Host "::error::Building the test server failed"; exit 1 }
           $env:CH_DATA = Join-Path $env:RUNNER_TEMP 'chserver-data'
           $env:CH_PORT = '18593'
           $env:CH_ADMIN_USERNAME = 'tester'
           $env:CH_ADMIN_PASSWORD = 'tester-password-1'
           Start-Process (Join-Path $env:RUNNER_TEMP 'chserver\ContactHawkServer.exe') -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'chserver.log') -RedirectStandardError (Join-Path $env:RUNNER_TEMP 'chserver.err')
-          for ($i = 0; $i -lt 40; $i++) { try { Invoke-RestMethod http://localhost:18593/api/v1/info | Out-Null; Write-Host "Server is up"; break } catch { Start-Sleep 1 } }
+          $up = $false
+          for ($i = 0; $i -lt 60; $i++) { try { Invoke-RestMethod http://localhost:18593/api/v1/info | Out-Null; $up = $true; break } catch { Start-Sleep 1 } }
+          if (-not $up) {
+            Get-Content (Join-Path $env:RUNNER_TEMP 'chserver.log'), (Join-Path $env:RUNNER_TEMP 'chserver.err') -ErrorAction SilentlyContinue | Write-Host
+            Write-Host "::error::The test ContactHawk Server didn't start"
+            exit 1
+          }
+          Write-Host "Server is up"
 
       - name: Self-test (sample contacts, import/export, links, sync with the test server, every page and group, both themes)
         shell: pwsh

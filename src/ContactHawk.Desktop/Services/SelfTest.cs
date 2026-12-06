@@ -469,8 +469,10 @@ public static class SelfTest
         {
             AddressBook.LoadSampleInMemory();
             string user = Environment.GetEnvironmentVariable("CH_TEST_USER") ?? "tester", pass = Environment.GetEnvironmentVariable("CH_TEST_PASSWORD") ?? "";
-            Expect(await SyncService.ConnectAsync("http://nowhere.invalid:1", user, pass, true) is string offline && !SyncService.IsConnected, "an unreachable server is reported");
-            Expect(await SyncService.ConnectAsync(testServer, user, "wrong-password-1", true) is string wrong && wrong.Contains("match") && !SyncService.IsConnected, "wrong password");
+            string? offline = await SyncService.ConnectAsync("http://nowhere.invalid:1", user, pass, true);
+            Expect(offline != null && !SyncService.IsConnected, "an unreachable server is reported");
+            string? wrong = await SyncService.ConnectAsync(testServer, user, "wrong-password-1", true);
+            Expect(wrong != null && wrong.Contains("match") && !SyncService.IsConnected, $"wrong password: {wrong}");
             string? err = await SyncService.ConnectAsync(testServer, user, pass, upload: true);
             Expect(err == null && SyncService.IsConnected, $"connect: {err}");
             string personal = SyncService.PersonalBook ?? throw new Exception("no personal book");
