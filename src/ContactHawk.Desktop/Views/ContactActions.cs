@@ -21,7 +21,7 @@ public static class ContactActions
 
     public static void Edit(Contact c)
     {
-        var dlg = new ContactEditor(c);
+        var dlg = new ContactEditor(c, null, isMyCard: AddressBook.IsMe(c));
         if (dlg.ShowDialog() != true) return;
         if (dlg.DeleteRequested) { Trash(c); return; }
         if (SyncService.IsConnected) c.BookId = dlg.Result.BookId;
@@ -56,6 +56,50 @@ public static class ContactActions
         var keep = c.Groups.Where(id => Groups.Find(id) is null or { IsSmart: true });
         AddressBook.SetGroups(c, dlg.Chosen.Concat(keep));
         Toaster.Show($"Groups saved for {c.Name}.");
+    }
+
+    /// <summary>Marks a contact as a business (shown by its company name) or back as a person.</summary>
+    public static void ToggleBusiness(Contact c)
+    {
+        if (!c.IsBusiness && string.IsNullOrWhiteSpace(c.Company))
+        {
+            Toaster.Show("Add the business's name in Company first.");
+            Edit(c);
+            return;
+        }
+        if (c.IsBusiness && c.PersonName.Length == 0)
+        {
+            Toaster.Show("Add a person's name first, so it has something to show instead of the company.");
+            Edit(c);
+            return;
+        }
+        c.Business = !c.IsBusiness;
+        AddressBook.Commit(c);
+        Toaster.Show(c.Business ? $"{c.Name} is marked as a business." : $"{c.Name} is marked as a person.");
+    }
+
+    /// <summary>Makes a new contact and sets it as your card.</summary>
+    public static Contact? CreateMyCard()
+    {
+        var dlg = new ContactEditor(null, null, isMyCard: true);
+        if (dlg.ShowDialog() != true) return null;
+        AddressBook.Add(dlg.Result, keepBookChoice: SyncService.IsConnected);
+        AddressBook.SetMe(dlg.Result);
+        Toaster.Show("Your card is ready.");
+        MainWindow.Instance?.GoTo("me", force: true);
+        return dlg.Result;
+    }
+
+    /// <summary>Picks a contact who is you.</summary>
+    public static void ChooseMyCard()
+    {
+        var anyone = new Contact { Id = "-" };
+        var dlg = new PickContactDialog(anyone, "Which one is you?", "Pick yourself from your contacts.", "This is me");
+        dlg.Title = "Which one is you?";
+        if (dlg.ShowDialog() != true || dlg.Chosen is not Contact me) return;
+        AddressBook.SetMe(me);
+        Toaster.Show($"{me.Name} is now your card.");
+        MainWindow.Instance?.GoTo("me", force: true);
     }
 
     /// <summary>Saves one contact as a .vcf file (to email, text or send to a phone).</summary>

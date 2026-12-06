@@ -151,7 +151,7 @@ public sealed class ContactsView : UserControl
         if (c.Favorite)
             dock.Children.Add(Ui.Icon(Ic.Star, 13, "Brush.Gold", filled: true).Also(i => { i.Margin = new Thickness(6, 0, 0, 0); i.ToolTip = "Favorite"; DockPanel.SetDock(i, Dock.Right); }));
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        texts.Children.Add(Ui.Text(c.Name, size: 14, weight: FontWeights.SemiBold));
+        texts.Children.Add(Ui.Text(AddressBook.IsMe(c) ? $"{c.Name} (me)" : c.Name, size: 14, weight: FontWeights.SemiBold));
         texts.Children.Add(Ui.Text(c.Subtitle, muted: true, size: 12));
         dock.Children.Add(texts);
 
@@ -315,9 +315,12 @@ public sealed class ContactsView : UserControl
         dock.Children.Add(Ui.Avatar(c, 72).Also(a => { a.Margin = new Thickness(0, 0, 20, 0); DockPanel.SetDock(a, Dock.Left); }));
         var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         texts.Children.Add(new TextBlock { Text = c.Name, Style = Ui.S("PageTitle"), FontSize = 27, TextTrimming = TextTrimming.CharacterEllipsis });
-        string line = c.IsBusiness ? "Business" : string.Join(" · ", new[] { c.JobTitle, c.Company }.Where(s => s != null));
+        string line = c.IsBusiness
+            ? string.Join(" · ", new[] { "Business", c.PersonName.Length > 0 ? c.PersonName : null, c.PersonName.Length > 0 ? c.JobTitle : null }.Where(s => !string.IsNullOrEmpty(s)))
+            : string.Join(" · ", new[] { c.JobTitle, c.Company }.Where(s => s != null));
         if (line.Length > 0) texts.Children.Add(Ui.Text(line, muted: true, size: 14).Also(t => t.Margin = new Thickness(0, 3, 0, 0)));
         var chips = new WrapPanel { Margin = new Thickness(0, 9, 0, 0) };
+        if (AddressBook.IsMe(c)) chips.Children.Add(Ui.Badge("Me", "Brush.Accent", "Brush.AccentSoft", Ic.PersonCircle).Also(b => b.Margin = new Thickness(0, 0, 6, 0)));
         foreach (var g in c.Groups)
             chips.Children.Add(Ui.Chip(Groups.Title(g), Groups.Glyph(g)).Also(ch => ch.Margin = new Thickness(0, 0, 6, 0)));
         chips.Children.Add(Ui.Chip(c.AddressBook, c.BookId == null ? Ic.Laptop : Ic.CloudSync).Also(ch => { ch.Margin = new Thickness(0, 0, 6, 0); ch.ToolTip = c.BookId == null ? "Kept on this PC only." : "Syncs with your ContactHawk Server."; }));
@@ -338,6 +341,13 @@ public sealed class ContactsView : UserControl
         Add(Ic.ContactGroup, "Groups…", () => ContactActions.EditGroups(c));
         Add(c.Favorite ? Ic.Star : Ic.Star, c.Favorite ? "Remove from favorites" : "Add to favorites", () => AddressBook.ToggleFavorite(c));
         Add(Ic.Copy, "Duplicate", () => ContactActions.Duplicate(c));
+        Add(Ic.Building, c.IsBusiness ? "Mark as a person" : "Mark as a business", () => ContactActions.ToggleBusiness(c));
+        Add(Ic.PersonCircle, AddressBook.IsMe(c) ? "This isn't me" : "This is me (my card)", () =>
+        {
+            bool mine = AddressBook.IsMe(c);
+            AddressBook.SetMe(mine ? null : c);
+            Toaster.Show(mine ? "That's no longer your card." : $"{c.Name} is now your card.");
+        });
         Add(Ic.Share, "Save contact card (.vcf)…", () => ContactActions.SaveCard(c));
         Add(Ic.QrCode, "Show QR code", () => new QrDialog(c).ShowDialog());
         Add(Ic.Merge, "Merge with…", () => ContactActions.MergeWith(c));

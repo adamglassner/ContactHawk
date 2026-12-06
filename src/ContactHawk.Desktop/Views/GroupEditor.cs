@@ -97,7 +97,7 @@ public sealed class GroupEditor : DialogShell
     {
         string name = _name.Text.Trim();
         if (name.Length == 0) return "Give the group a name.";
-        if (name is "All contacts" or "Favorites") return $"“{name}” is already built in. Pick another name.";
+        if (name is "All contacts" or "Favorites" or "Businesses") return $"“{name}” is already built in. Pick another name.";
         if (AddressBook.AllGroups.Any(g => g != _group && g.Name.Equals(name, StringComparison.CurrentCultureIgnoreCase)))
             return $"There's already a group called “{name}”.";
         bool smart = _smart.IsChecked == true;

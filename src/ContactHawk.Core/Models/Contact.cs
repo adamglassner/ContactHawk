@@ -18,6 +18,9 @@ public sealed class Contact
     public string? Company { get; set; }
     public string? JobTitle { get; set; }
 
+    /// <summary>Marked as a business: shown by its company name, with the person (if any) as the contact there.</summary>
+    public bool Business { get; set; }
+
     public List<Labeled> Phones { get; set; } = [];
     public List<Labeled> Emails { get; set; } = [];
     public List<Labeled> Addresses { get; set; } = [];
@@ -69,25 +72,31 @@ public sealed class Contact
     {
         get
         {
+            if (IsBusiness && !string.IsNullOrWhiteSpace(Company)) return Company!;
             string n = NameFormat.LastFirst && First.Length > 0 && Last.Length > 0 ? $"{Last}, {First}" : $"{First} {Last}".Trim();
             return n.Length > 0 ? n : string.IsNullOrWhiteSpace(Company) ? "(no name)" : Company!;
         }
     }
 
-    /// <summary>"Maya Chen" always first-last (for matching related people and exports).</summary>
+    /// <summary>"Maya Chen" always first-last, or the company for a business (for matching related people and exports).</summary>
     [JsonIgnore]
     public string FullName
     {
         get
         {
-            var n = $"{First} {Last}".Trim();
+            if (Business && !string.IsNullOrWhiteSpace(Company)) return Company!;
+            var n = PersonName;
             return n.Length > 0 ? n : Company ?? "";
         }
     }
 
+    /// <summary>The person's own name (first and last), even for a business.</summary>
+    [JsonIgnore]
+    public string PersonName => $"{First} {Last}".Trim();
+
     /// <summary>Sorting and the A–Z letters follow the "Sort by" setting.</summary>
     [JsonIgnore]
-    public string SortKey => NameFormat.SortBy switch
+    public string SortKey => IsBusiness && !string.IsNullOrWhiteSpace(Company) ? Company! : NameFormat.SortBy switch
     {
         "first" => (First.Length > 0 ? First + " " + Last : FullName).Trim(),
         "company" => ((Company ?? "") + " " + Last + " " + First).Trim() is { Length: > 0 } s ? s : FullName,
@@ -95,7 +104,7 @@ public sealed class Contact
     };
 
     [JsonIgnore]
-    public bool IsBusiness => First.Length == 0 && Last.Length == 0;
+    public bool IsBusiness => (Business && !string.IsNullOrWhiteSpace(Company)) || (First.Length == 0 && Last.Length == 0);
 
     [JsonIgnore]
     public string Initials
@@ -119,6 +128,7 @@ public sealed class Contact
         get
         {
             bool job = !string.IsNullOrWhiteSpace(JobTitle), co = !string.IsNullOrWhiteSpace(Company);
+            if (IsBusiness && PersonName.Length > 0) return job ? $"{PersonName} · {JobTitle}" : PersonName;
             if (job && co && !IsBusiness) return $"{JobTitle} · {Company}";
             if (co && !IsBusiness) return Company!;
             if (job) return JobTitle!;
@@ -156,7 +166,7 @@ public sealed class Contact
     {
         if (string.IsNullOrWhiteSpace(query)) return true;
         var words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var hay = string.Join("\n", new[] { FullName, Nickname, Company, JobTitle, Notes }
+        var hay = string.Join("\n", new[] { FullName, PersonName, Nickname, Company, JobTitle, Notes }
             .Concat(Emails.Select(e => e.Value)).Concat(Addresses.Select(a => a.Value)).Concat(Websites)
             .Concat(Phones.Select(p => p.Value)).Concat(GroupNames).Concat(Related.Select(r => r.Name))
             .Where(s => !string.IsNullOrEmpty(s)));
@@ -183,7 +193,7 @@ public sealed class Contact
     /// <summary>Copies everything the person can edit from <paramref name="other"/>.</summary>
     public void CopyFrom(Contact other)
     {
-        First = other.First; Last = other.Last; Nickname = other.Nickname; Company = other.Company; JobTitle = other.JobTitle;
+        First = other.First; Last = other.Last; Nickname = other.Nickname; Company = other.Company; JobTitle = other.JobTitle; Business = other.Business;
         Phones = [.. other.Phones]; Emails = [.. other.Emails]; Addresses = [.. other.Addresses]; Websites = [.. other.Websites];
         Birthday = other.Birthday; Anniversary = other.Anniversary; Related = [.. other.Related];
         Groups = [.. other.Groups]; Notes = other.Notes; Favorite = other.Favorite; Photo = other.Photo;
@@ -303,7 +313,7 @@ public static class Groups
     {
         get
         {
-            var list = new List<GroupInfo> { new("all", "All contacts", Ic.People), new("favorites", "Favorites", Ic.Star) };
+            var list = new List<GroupInfo> { new("all", "All contacts", Ic.People), new("favorites", "Favorites", Ic.Star), new("businesses", "Businesses", Ic.Building) };
             list.AddRange(Source().Where(g => !g.Deleted).OrderBy(g => g.IsSmart).ThenBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(g => new GroupInfo(g.Id, g.Name, g.Glyph, g)));
             return list;
@@ -318,6 +328,7 @@ public static class Groups
     {
         "all" => "All contacts",
         "favorites" => "Favorites",
+        "businesses" => "Businesses",
         _ => Find(key)?.Name ?? key,
     };
 
@@ -325,6 +336,7 @@ public static class Groups
     {
         "all" => Ic.People,
         "favorites" => Ic.Star,
+        "businesses" => Ic.Building,
         _ => Find(key)?.Glyph ?? Ic.Tag,
     };
 
@@ -332,6 +344,7 @@ public static class Groups
     {
         "all" => true,
         "favorites" => c.Favorite,
+        "businesses" => c.IsBusiness,
         _ => Find(key) is ContactGroup g && g.Matches(c),
     };
 }

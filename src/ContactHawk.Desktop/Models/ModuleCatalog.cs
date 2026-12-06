@@ -12,6 +12,12 @@ public static class ModuleCatalog
         Tagline = "Favorites, birthdays coming up and recently added people at a glance.",
     };
 
+    public static readonly ModuleInfo MyCard = new()
+    {
+        Key = "me", Title = "My card", Glyph = Ic.PersonCircle, IsComingSoon = false,
+        Tagline = "Your own contact card, to keep your details in one place and share them.",
+    };
+
     public static readonly ModuleInfo ContactsPage = new()
     {
         Key = "contacts", Title = "Contacts", Glyph = Ic.ContactCard, IsComingSoon = false,
@@ -27,6 +33,7 @@ public static class ModuleCatalog
     public static readonly IReadOnlyList<ModuleInfo> Sidebar =
     [
         Home,
+        MyCard,
         ContactsPage,
         Birthdays,
         new()

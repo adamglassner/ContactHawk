@@ -255,7 +255,7 @@ public static class SampleContacts
         },
         new()
         {
-            Id = "ace-plumbing", Company = "Ace & Sons Plumbing",
+            Id = "ace-plumbing", Business = true, Company = "Ace & Sons Plumbing",
             Phones = [Work("(614) 555-0180")],
             Emails = [Work("service@aceandsons.example.com")],
             Websites = ["https://aceandsons.example.com"],
@@ -264,7 +264,7 @@ public static class SampleContacts
         },
         new()
         {
-            Id = "greenleaf-vet", Company = "Greenleaf Animal Clinic",
+            Id = "greenleaf-vet", Business = true, Company = "Greenleaf Animal Clinic",
             Phones = [Work("(614) 555-0181")],
             Emails = [Work("frontdesk@greenleafvet.example.com")],
             Addresses = [Work("1400 Meadow Road\nLakeview, OH 43211")],
@@ -281,7 +281,7 @@ public static class SampleContacts
         },
         new()
         {
-            Id = "pizza", Company = "Luigi's Corner Pizza",
+            Id = "pizza", Business = true, Company = "Luigi's Corner Pizza",
             Phones = [Work("(614) 555-0190")],
             Websites = ["https://luigiscorner.example.com"],
             Groups = ["services"], Notes = "Friday pizza. Large half pepperoni, half veggie.",

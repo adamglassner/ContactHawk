@@ -14,6 +14,9 @@ public sealed class AddressBookFile
     public List<ContactGroup> Groups { get; set; } = [];
     /// <summary>Ids of contacts deleted forever that ContactHawk Server still needs to hear about.</summary>
     public List<string> PendingDeletes { get; set; } = [];
+
+    /// <summary>The contact that's you ("My card").</summary>
+    public string? MyCardId { get; set; }
 }
 
 /// <summary>Reads and writes address book files: JSON, written to a temporary file first and swapped in, keeping the
@@ -94,6 +97,18 @@ public static class AddressBook
     public static AddressBookFile Data => _file;
 
     public static Contact? Find(string id) => _file.Contacts.FirstOrDefault(c => c.Id == id);
+
+    /// <summary>Your own card, if you've made or picked one (not if it's in the Trash).</summary>
+    public static Contact? Me => _file.MyCardId is string id && Find(id) is { Deleted: null } c ? c : null;
+
+    public static bool IsMe(Contact c) => c.Id == _file.MyCardId;
+
+    /// <summary>Makes this contact your card (or, with null, no card).</summary>
+    public static void SetMe(Contact? c)
+    {
+        _file.MyCardId = c?.Id;
+        SaveAndNotify();
+    }
 
     public static int Count(string group) => Contacts.Count(c => Models.Groups.Contains(c, group));
 

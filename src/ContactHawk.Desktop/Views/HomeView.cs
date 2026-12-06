@@ -54,7 +54,7 @@ public sealed class HomeView : UserControl
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         int hour = DateTime.Now.Hour;
         string greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
-        string name = App.Settings.YourName?.Trim() ?? "";
+        string name = AddressBook.Me is Contact me && !me.IsBusiness ? (me.Nickname ?? me.First) : App.Settings.YourName?.Trim() ?? "";
         var title = new TextBlock { Text = name.Length > 0 ? $"{greeting}, {name.Split(' ')[0]}" : greeting, FontSize = 30, FontWeight = FontWeights.Bold };
         title.SetResourceReference(TextBlock.FontFamilyProperty, "DisplayFont");
         title.SetResourceReference(TextBlock.ForegroundProperty, "Brush.HeroText");

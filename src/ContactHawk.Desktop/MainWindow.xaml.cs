@@ -96,6 +96,7 @@ public partial class MainWindow : Window
         {
             "home" => new HomeView(),
             "contacts" => new ContactsView(Group, SelectedContactId),
+            "me" => new MyCardView(),
             "birthdays" => new BirthdaysView(),
             "groups" => new GroupsView(),
             "trash" => new TrashView(),

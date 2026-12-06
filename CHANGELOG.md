@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0 (2026-12-05)
+
+- **My card:** make a contact card for yourself (or pick yourself from your contacts) on the new My card page. Edit it, show it as a QR code for someone's phone, save it as a .vcf, or copy your details as text. Your card has a "Me" badge, Home greets you by its first name, and linked Bytehawk apps know which card is you.
+- **Businesses:** mark any contact as a business (in the editor, or More › Mark as a business). Businesses show by their company name, with the person you deal with there underneath, get a building avatar, and have their own built-in Businesses group. vCard exports keep it.
+- Home no longer greets you with the sample owner's name.
+
 ## 0.5.0 (2026-12-05)
 
 ContactHawk Server: sync between PCs, shared family address books and CardDAV for phones. Needs ContactHawk Server 1.0.0 (install it from Bytehawk Servers in the launcher, or see [server/](server/)).

@@ -22,6 +22,7 @@ public sealed class ContactEditor : DialogShell
     private readonly TextBox _first = new(), _last = new(), _nick = new(), _company = new(), _job = new();
     private readonly TextBox _notes = new() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 76, VerticalContentAlignment = VerticalAlignment.Top };
     private readonly CheckBox _favorite = new() { Content = "Favorite" };
+    private readonly CheckBox _business = new() { Content = "This is a business (show it by the company name)" };
     private readonly StackPanel _phones = new(), _emails = new(), _addresses = new(), _websites = new(), _related = new();
     private readonly DateInput _birthday, _anniversary;
     private readonly WrapPanel _groups = new();
@@ -34,15 +35,16 @@ public sealed class ContactEditor : DialogShell
 
     public bool IsNew { get; }
 
-    public ContactEditor(Contact? existing, string? presetGroup = null)
-        : base(existing == null ? "New contact" : "Edit contact",
-               existing == null ? "Add someone to your address book." : $"Changing {existing.FullName}.",
+    public ContactEditor(Contact? existing, string? presetGroup = null, bool isMyCard = false)
+        : base(isMyCard ? (existing == null ? "Make my card" : "Edit my card") : existing == null ? "New contact" : "Edit contact",
+               isMyCard ? "Your own details, to keep and share." : existing == null ? "Add someone to your address book." : $"Changing {existing.FullName}.",
                allowDelete: existing != null, existing == null ? "Add contact" : "Save", width: 680)
     {
         IsNew = existing == null;
         _work = existing?.Clone() ?? new Contact();
         if (existing == null && presetGroup != null && Groups.Find(presetGroup) is { IsSmart: false }) _work.Groups.Add(presetGroup);
         if (existing == null && presetGroup == "favorites") _work.Favorite = true;
+        if (existing == null && presetGroup == "businesses") _work.Business = true;
         HeaderGlyph = IsNew ? Ic.PersonAdd : Ic.Pencil;
 
         // ----- Photo + names -----
@@ -71,6 +73,10 @@ public sealed class ContactEditor : DialogShell
         names.Children.Add(Field("Job title", _job).At(2, 1));
         top.Children.Add(names.At(1));
         Body.Children.Add(top);
+        _business.IsChecked = _work.IsBusiness && !string.IsNullOrWhiteSpace(_work.Company) || _work.Business;
+        _business.Margin = new Thickness(0, 0, 0, 14);
+        _business.ToolTip = "Businesses show by their company name, with the person's name (if any) as who you deal with there.";
+        Body.Children.Add(_business);
         Body.Children.Add(Field("Nickname", _nick));
 
         _first.Text = _work.First; _last.Text = _work.Last; _nick.Text = _work.Nickname ?? "";
@@ -80,6 +86,8 @@ public sealed class ContactEditor : DialogShell
         _first.TextChanged += (_, _) => ShowPhoto();
         _last.TextChanged += (_, _) => ShowPhoto();
         _company.TextChanged += (_, _) => ShowPhoto();
+        _business.Checked += (_, _) => ShowPhoto();
+        _business.Unchecked += (_, _) => ShowPhoto();
         ShowPhoto();
 
         // ----- Repeating details -----
@@ -237,7 +245,7 @@ public sealed class ContactEditor : DialogShell
 
     private void ShowPhoto()
     {
-        var preview = new Contact { Id = _work.Id, First = _first.Text.Trim(), Last = _last.Text.Trim(), Company = _company.Text.Trim(), Photo = _work.Photo };
+        var preview = new Contact { Id = _work.Id, First = _first.Text.Trim(), Last = _last.Text.Trim(), Company = _company.Text.Trim(), Photo = _work.Photo, Business = _business.IsChecked == true };
         var avatar = Ui.Avatar(preview, 84);
         _photo.Background = avatar.Background;
         var child = avatar.Child;
@@ -289,6 +297,8 @@ public sealed class ContactEditor : DialogShell
     {
         string first = _first.Text.Trim(), last = _last.Text.Trim(), company = _company.Text.Trim();
         if (first.Length == 0 && last.Length == 0 && company.Length == 0) return "Give them a name, or a company for a business.";
+        bool business = _business.IsChecked == true;
+        if (business && company.Length == 0) return "Type the business's name in Company.";
 
         var emails = Read(_emails).ToList();
         if (emails.FirstOrDefault(e => !e.Value.Contains('@') || e.Value.Contains(' ')) is Labeled bad)
@@ -300,6 +310,7 @@ public sealed class ContactEditor : DialogShell
         if (_birthday.Read(out var birthday) is string bErr) return "Birthday: " + bErr;
         if (_anniversary.Read(out var anniversary) is string aErr) return "Anniversary: " + aErr;
 
+        _work.Business = business;
         _work.First = first;
         _work.Last = last;
         _work.Company = company.Length > 0 ? company : null;

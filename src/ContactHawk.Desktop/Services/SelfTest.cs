@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using ContactHawk.Models;
 using ContactHawk.Views;
@@ -461,6 +462,51 @@ public static class SelfTest
             window.GoTo("links", force: true);
             await Idle();
             Expect((window.CurrentPage as LinksView)?.AppCards == BytehawkLinks.Apps.Count, "Links page");
+        });
+
+        await Check("businesses", () =>
+        {
+            Expect(AddressBook.Count("businesses") == 3 && AddressBook.InGroup("businesses").All(c => c.IsBusiness), $"{AddressBook.Count("businesses")} businesses");
+            var rosa = AddressBook.Find("rosa-mechanic")!;
+            Expect(!rosa.IsBusiness && rosa.Name == "Rosa Delgado", "a person at a company");
+            ContactActions.ToggleBusiness(rosa);
+            Expect(rosa.IsBusiness && rosa.Name == "Delgado Auto Care" && rosa.Subtitle.StartsWith("Rosa Delgado") && rosa.Initials == "DA" && AddressBook.Count("businesses") == 4, $"marked: {rosa.Name} / {rosa.Subtitle} / {rosa.Initials}");
+            Expect(rosa.Matches("Rosa") && rosa.Matches("Delgado Auto"), "search finds the business and the person");
+            var back = VCard.Read(VCard.Write(rosa)).Single().Contact;
+            Expect(back.IsBusiness && back.Name == "Delgado Auto Care" && back.PersonName == "Rosa Delgado", "vCard keeps it a business");
+            var ed = new ContactEditor(rosa);
+            ed.Fill("Rosa", "Delgado", "614 555 0182", null, "");
+            Expect(ed.Validate()?.Contains("Company") == true, "a business needs a company name");
+            ed.Close();
+            ContactActions.ToggleBusiness(rosa);
+            Expect(!rosa.IsBusiness && rosa.Name == "Rosa Delgado", "back to a person");
+        });
+
+        await Check("my card", async () =>
+        {
+            AddressBook.SetMe(null);
+            window.GoTo("me", force: true);
+            await Idle();
+            Expect(window.CurrentPage is MyCardView && AddressBook.Me == null, "no card yet");
+            var maya = AddressBook.Find("maya-chen")!;
+            AddressBook.SetMe(maya);
+            window.GoTo("me", force: true);
+            await Idle();
+            Expect(AddressBook.Me == maya && AddressBook.IsMe(maya) && window.CurrentPage is MyCardView, "Maya is my card");
+            window.GoTo("home", force: true);
+            await Idle();
+            string Greeting() => ((window.CurrentPage as HomeView)?.Content as StackPanel)?.Children.OfType<Border>().First().Child is DockPanel d
+                ? d.Children.OfType<StackPanel>().Last().Children.OfType<TextBlock>().First().Text : "";
+            Expect(Greeting().EndsWith(", Maya"), $"greeting: {Greeting()}");
+            Expect(MyCardView.TextCard(maya).Contains("(614) 555-0130") && MyCardView.TextCard(maya).StartsWith("Maya Chen"), "text card");
+            Expect(BytehawkLinks.SharedJson(AddressBook.Contacts).Contains("\"me\": \"maya-chen\""), "linked apps know which card is you");
+            AddressBook.MoveToTrash(maya);
+            Expect(AddressBook.Me == null, "a card in the Trash isn't yours");
+            AddressBook.Restore(maya);
+            AddressBook.SetMe(null);
+            window.GoTo("home", force: true);
+            await Idle();
+            Expect(!Greeting().Contains(","), $"no card, no name: {Greeting()}");
         });
 
         string? testServer = Environment.GetEnvironmentVariable("CH_TEST_SERVER");

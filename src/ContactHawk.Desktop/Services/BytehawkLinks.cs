@@ -290,6 +290,7 @@ public static class BytehawkLinks
     public static string SharedJson(IEnumerable<Contact> people) => JsonSerializer.Serialize(new
     {
         format = 1,
+        me = AddressBook.Me?.Id,
         contacts = people.Select(c => new
         {
             id = c.Id,

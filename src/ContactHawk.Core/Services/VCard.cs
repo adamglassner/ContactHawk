@@ -239,6 +239,9 @@ public static partial class VCard
                 case "PHOTO":
                     c.Photo = ReadPhoto(value, ps) ?? c.Photo;
                     break;
+                case "X-ABSHOWAS":
+                    if (value.Trim().Equals("COMPANY", StringComparison.OrdinalIgnoreCase)) c.Business = true;
+                    break;
                 case "X-FAVORITE":
                     c.Favorite = value.Trim() is "1" or "true" or "TRUE";
                     break;

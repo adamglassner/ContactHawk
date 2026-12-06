@@ -39,10 +39,9 @@ public sealed class SettingsView : UserControl
 
         // ----- Names -----
         var names = Section(Ic.Person, "Names");
-        var yourName = new TextBox { Text = s.YourName ?? "", MinWidth = 200 };
-        System.Windows.Automation.AutomationProperties.SetName(yourName, "Your name");
-        yourName.LostFocus += (_, _) => { s.YourName = yourName.Text.Trim().Length > 0 ? yourName.Text.Trim() : null; s.Save(); };
-        names.Children.Add(Row("Your name", "Used for the greeting on Home. Leave it empty for just “Good evening”.", yourName));
+        var me = AddressBook.Me;
+        names.Children.Add(Row("My card", me != null ? $"{me.FullName}. Home greets you by this name." : "Make a card for yourself; Home greets you by its name.",
+            Ui.MakeButton(Ic.PersonCircle, me != null ? "Open my card" : "Set up my card", primary: false, () => MainWindow.Instance?.GoTo("me"))));
         names.Children.Add(Row("Show names as", null, Chips(new[] { (false, "Maya Chen"), (true, "Chen, Maya") }, s.LastNameFirst, v =>
         {
             s.LastNameFirst = v; s.Save(); NameFormat.LastFirst = v; AddressBook.Refresh();
