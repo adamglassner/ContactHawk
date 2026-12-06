@@ -28,6 +28,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The web panel goes next to the program in plain builds too (dotnet run, the CI self-tests), not only when publishing -->
+    <Content Update="wwwroot\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\ContactHawk.Core\ContactHawk.Core.csproj" />
   </ItemGroup>
 
