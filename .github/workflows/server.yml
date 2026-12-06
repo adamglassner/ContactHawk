@@ -201,5 +201,10 @@ jobs:
           v=${{ needs.build.outputs.version }}
           find dl -maxdepth 2 -type f \( -name "*.exe" -o -name "*.zip" -o -name "*.tar.gz" \) | grep -v "/win-x64/" > files.txt
           cat files.txt
-          gh release create "server-v$v" $(cat files.txt) --target "$GITHUB_SHA" --latest=false \
-            --title "ContactHawk Server $v" --notes-file server/RELEASE_NOTES.md
+          if ! out=$(gh release create "server-v$v" $(cat files.txt) --target "$GITHUB_SHA" --latest=false \
+            --title "ContactHawk Server $v" --notes-file server/RELEASE_NOTES.md 2>&1); then
+            echo "$out"
+            echo "::error::gh release create failed: $(echo "$out" | tr '\n' ' ' | cut -c1-800)"
+            exit 1
+          fi
+          echo "$out"

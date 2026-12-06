@@ -15,6 +15,9 @@ public sealed class AppSettings
 {
     public string Theme { get; set; } = AppTheme.System;
 
+    /// <summary>Your name, for the greeting on Home. Empty: just "Good evening".</summary>
+    public string? YourName { get; set; }
+
     /// <summary>Where the address book is saved; null for %AppData%\ContactHawk\addressbook.json.</summary>
     public string? DataFile { get; set; }
 

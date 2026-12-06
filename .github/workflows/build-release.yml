@@ -63,9 +63,14 @@ jobs:
             exit 1
           }
 
-      - name: Start a test ContactHawk Server (the self-test syncs with it)
+      - name: Self-test with a test ContactHawk Server (sample contacts, import/export, links, sync, every page and group, both themes)
         shell: pwsh
+        env:
+          CH_TEST_SERVER: http://localhost:18593
+          CH_TEST_USER: tester
+          CH_TEST_PASSWORD: tester-password-1
         run: |
+          # The test server runs inside this step (processes started in earlier steps are stopped when the step ends)
           dotnet build server/ContactHawk.Server -c Release -o $env:RUNNER_TEMP\chserver
           if ($LASTEXITCODE) { Write-Host "::error::Building the test server failed"; exit 1 }
           $env:CH_DATA = Join-Path $env:RUNNER_TEMP 'chserver-data'
@@ -81,14 +86,6 @@ jobs:
             exit 1
           }
           Write-Host "Server is up"
-
-      - name: Self-test (sample contacts, import/export, links, sync with the test server, every page and group, both themes)
-        shell: pwsh
-        env:
-          CH_TEST_SERVER: http://localhost:18593
-          CH_TEST_USER: tester
-          CH_TEST_PASSWORD: tester-password-1
-        run: |
           $out = Join-Path $env:RUNNER_TEMP 'selftest.txt'
           $p = Start-Process dist/ContactHawk.exe -ArgumentList '--self-test', "`"$out`"" -PassThru
           if (-not $p.WaitForExit(300000)) { Stop-Process -Id $p.Id -Force; if (Test-Path $out) { Get-Content $out | Write-Host }; throw 'Self-test timed out' }
