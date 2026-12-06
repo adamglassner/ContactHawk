@@ -378,6 +378,90 @@ public static class SelfTest
             Expect(PrintPages.List(AddressBook.Contacts, "All contacts").Contains("Maya Chen") && PrintPages.Labels(AddressBook.Contacts).Contains("418 Juniper Lane"), "print pages");
         });
 
+        await Check("Bytehawk links: opening apps and Windows' own handlers", () =>
+        {
+            var s = App.Settings;
+            var saved = s.LinkedApps.ToList();
+            BytehawkLinks.FindExeOverride = id => id is "inboxhawk" or "waylo" ? $@"C:\Apps\{id}.exe" : null;
+            try
+            {
+                var maya = AddressBook.Find("maya-chen")!;
+                s.LinkedApps.Clear();
+                BytehawkLinks.Email(maya);
+                Expect(BytehawkLinks.LastOpened?.Target == "mailto:maya.chen@example.com", $"not linked: {BytehawkLinks.LastOpened}");
+                BytehawkLinks.Call(maya);
+                Expect(BytehawkLinks.LastOpened?.Target == "tel:6145550130", $"tel: {BytehawkLinks.LastOpened}");
+                s.LinkedApps.AddRange(["inboxhawk", "waylo", "globehawk"]);
+                Expect(BytehawkLinks.Uses("inboxhawk") && !BytehawkLinks.Uses("globehawk") && BytehawkLinks.IsLinked("globehawk"), "linked vs installed");
+                BytehawkLinks.Email(maya);
+                Expect(BytehawkLinks.LastOpened?.Target == @"C:\Apps\inboxhawk.exe" && BytehawkLinks.LastOpened?.Args.Contains("--compose \"mailto:maya.chen@example.com\"") == true, $"InboxHawk: {BytehawkLinks.LastOpened}");
+                BytehawkLinks.Message(maya);
+                Expect(BytehawkLinks.LastOpened?.Args.Contains("--message \"sms:6145550130\"") == true, $"RingHawk message: {BytehawkLinks.LastOpened}");
+                BytehawkLinks.Map(maya, maya.Addresses[0].Value);
+                Expect(BytehawkLinks.LastOpened?.Target.StartsWith("https://www.openstreetmap.org/search?query=9%20Willow%20Bend") == true, $"map falls back to the browser: {BytehawkLinks.LastOpened}");
+                BytehawkLinks.Website("mayachen.example.com");
+                Expect(BytehawkLinks.LastOpened?.Target == "https://mayachen.example.com", "website");
+            }
+            finally
+            {
+                BytehawkLinks.FindExeOverride = null;
+                s.LinkedApps.Clear();
+                s.LinkedApps.AddRange(saved);
+            }
+        });
+
+        await Check("Bytehawk links: the shared address book", () =>
+        {
+            var s = App.Settings;
+            string folder = Path.Combine(Path.GetTempPath(), $"contacthawk-shared-{Guid.NewGuid():N}");
+            var saved = (s.LinkedApps.ToList(), s.ShareWithApps);
+            try
+            {
+                s.LinkedApps.Clear();
+                s.LinkedApps.Add("dayhawk");
+                s.ShareWithApps = true;
+                BytehawkLinks.WriteShared(folder);
+                foreach (var f in new[] { "contacts.json", "contacts.vcf", "birthdays.ics", "manifest.json" }) Expect(File.Exists(Path.Combine(folder, f)), f);
+                using (var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "contacts.json"))))
+                {
+                    var list = doc.RootElement.GetProperty("contacts");
+                    Expect(list.GetArrayLength() == AddressBook.Contacts.Count, "contacts.json count");
+                    var maya = list.EnumerateArray().First(x => x.GetProperty("id").GetString() == "maya-chen");
+                    Expect(maya.GetProperty("phones")[0].GetProperty("dial").GetString() == "+16145550130" && maya.GetProperty("birthday").GetString() == "1990-01-19", "Maya in contacts.json");
+                    var dev = list.EnumerateArray().First(x => x.GetProperty("id").GetString() == "dev-patel");
+                    Expect(dev.GetProperty("birthday").GetString() == "--05-05", "no-year birthday");
+                }
+                string ics = File.ReadAllText(Path.Combine(folder, "birthdays.ics"));
+                int dates = AddressBook.Contacts.Count(c => c.Birthday != null) + AddressBook.Contacts.Count(c => c.Anniversary != null);
+                Expect(ics.Split("BEGIN:VEVENT").Length - 1 == dates && ics.Contains("SUMMARY:Maya Chen's birthday") && ics.Contains("DTSTART;VALUE=DATE:19900119") && ics.Contains("RRULE:FREQ=YEARLY"), "birthdays.ics");
+                var leap = new Contact { First = "Leap", Last = "Day", Birthday = new DateTime(Dates.NoYear, 2, 29) };
+                Expect(CalendarFiles.Feed([leap]).Contains("BYMONTHDAY=-1"), "Feb 29 repeats on the last day of February");
+                Expect(VCard.Read(File.ReadAllText(Path.Combine(folder, "contacts.vcf"))).Count == AddressBook.Contacts.Count, "contacts.vcf");
+                s.LinkedApps.Clear();
+                BytehawkLinks.WriteShared(folder);
+                Expect(!File.Exists(Path.Combine(folder, "contacts.json")) && !File.Exists(Path.Combine(folder, "birthdays.ics")), "unlinking every app removes the shared copy");
+            }
+            finally
+            {
+                s.LinkedApps.Clear();
+                s.LinkedApps.AddRange(saved.Item1);
+                s.ShareWithApps = saved.Item2;
+                try { Directory.Delete(folder, true); } catch { }
+            }
+        });
+
+        await Check("opening a contact from another app", async () =>
+        {
+            Expect(window.OpenRequested("maya.chen@example.com") && window.CurrentPage is ContactsView { Selected.Id: "maya-chen" }, "by email");
+            await Idle();
+            Expect(window.OpenRequested("+1 614 555 0182") && (window.CurrentPage as ContactsView)?.Selected?.Id == "rosa-mechanic", "by phone");
+            Expect(window.OpenRequested("zoe-whitman") && (window.CurrentPage as ContactsView)?.Selected?.Id == "zoe-whitman", "by id");
+            Expect(!window.OpenRequested("nobody@example.com"), "no match");
+            window.GoTo("links", force: true);
+            await Idle();
+            Expect((window.CurrentPage as LinksView)?.AppCards == BytehawkLinks.Apps.Count, "Links page");
+        });
+
         AddressBook.LoadSampleInMemory();
 
         foreach (var mode in new[] { AppTheme.Light, AppTheme.Dark })

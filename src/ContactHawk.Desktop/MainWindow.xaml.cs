@@ -43,6 +43,7 @@ public partial class MainWindow : Window
             if (SelfTest.IsRunning) { Application.Current.Shutdown(await SelfTest.RunAsync(this)); return; }
             if (Screenshots.IsRunning) { Application.Current.Shutdown(await Screenshots.RunAsync(this)); return; }
             if (AddressBook.Problem != null) Prompts.Info("About your address book", AddressBook.Problem, Ic.Warning);
+            if (App.OpenRequest != null) OpenRequested(App.OpenRequest);
             await Dispatcher.InvokeAsync(ShowReminders, DispatcherPriority.ApplicationIdle);
         };
         // Contact files dropped anywhere on the window are imported.
@@ -99,6 +100,7 @@ public partial class MainWindow : Window
             "trash" => new TrashView(),
             "import" => new ImportExportView(),
             "cleanup" => new CleanupView(),
+            "links" => new LinksView(),
             "settings" => new SettingsView(),
             _ => new ComingSoonView(module),
         };
@@ -308,6 +310,19 @@ public partial class MainWindow : Window
         ThemeGlyph.Text = App.IsDark ? Ic.Sun : Ic.Moon;
         ThemeLabel.Text = App.IsDark ? "Light mode" : "Dark mode";
         ThemeButton.ToolTip = App.IsDark ? "Switch to light mode" : "Switch to dark mode";
+    }
+
+    /// <summary>Opens a contact by id, email address or phone number (from another Bytehawk app).</summary>
+    public bool OpenRequested(string request)
+    {
+        request = request.Trim();
+        if (request.StartsWith("mailto:", StringComparison.OrdinalIgnoreCase)) request = request[7..];
+        var c = AddressBook.Find(request) is { Deleted: null } byId ? byId
+            : AddressBook.Contacts.FirstOrDefault(x => x.Emails.Any(e => e.Value.Equals(request, StringComparison.OrdinalIgnoreCase)))
+            ?? (request.Count(char.IsDigit) >= 7 ? AddressBook.Contacts.FirstOrDefault(x => x.Phones.Any(p => PhoneFormat.Same(p.Value, request, App.Settings.PhoneCountry))) : null);
+        if (c == null) { Toaster.Show($"No contact matches {request}."); return false; }
+        OpenContact(c);
+        return true;
     }
 
     private void ShowReminders()

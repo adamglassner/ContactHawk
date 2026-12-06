@@ -20,8 +20,8 @@ public sealed class BirthdaysView : UserControl
         // Title
         var header = new DockPanel { Margin = new Thickness(0, 0, 0, 22) };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        buttons.Children.Add(Ui.SoonButton("Birthday reminders", Ic.Alert, "Reminders").Also(b => b.Margin = new Thickness(0, 0, 8, 0)));
-        buttons.Children.Add(Ui.SoonButton("Birthdays in DayHawk", Ic.CalendarStar, "Show in DayHawk", "PrimaryButton"));
+        buttons.Children.Add(Ui.MakeButton(Ic.Alert, "Reminders", primary: false, () => MainWindow.Instance?.GoTo("settings")).Also(b => { b.Margin = new Thickness(0, 0, 8, 0); b.ToolTip = "Reminder settings"; }));
+        buttons.Children.Add(Ui.MakeButton(Ic.CalendarStar, BytehawkLinks.Uses("dayhawk") ? "Show in DayHawk" : "Add all to my calendar", primary: true, AddAllToCalendar));
         DockPanel.SetDock(buttons, Dock.Right);
         header.Children.Add(buttons);
         var tile = new Border { Width = 56, Height = 56, CornerRadius = new CornerRadius(14), Margin = new Thickness(0, 0, 16, 0) };
@@ -60,6 +60,18 @@ public sealed class BirthdaysView : UserControl
         }
 
         Content = root;
+    }
+
+    /// <summary>Every birthday and anniversary as a yearly calendar (DayHawk subscribes to the shared feed; otherwise
+    /// an .ics file opens in Windows' calendar app).</summary>
+    private static void AddAllToCalendar()
+    {
+        if (BytehawkLinks.Uses("dayhawk")) { BytehawkLinks.WriteShared(); BytehawkLinks.Open("dayhawk"); return; }
+        var dlg = new Microsoft.Win32.SaveFileDialog { Title = "Save the birthdays calendar", FileName = "Birthdays", Filter = "Calendar (*.ics)|*.ics" };
+        if (dlg.ShowDialog() != true) return;
+        System.IO.File.WriteAllText(dlg.FileName, CalendarFiles.Feed(AddressBook.Contacts), new System.Text.UTF8Encoding(false));
+        Toaster.Show("Saved. Open the file to add every birthday and anniversary to your calendar.");
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(dlg.FileName) { UseShellExecute = true }); } catch { }
     }
 
     private static Border Tile(string label, string value, string glyph)

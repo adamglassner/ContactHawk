@@ -1,3 +1,4 @@
+using System.IO;
 using System.Reflection;
 using System.Windows;
 using Microsoft.Win32;
@@ -17,6 +18,11 @@ public partial class App : Application
 
     /// <summary>Raised after the light/dark palette has been swapped.</summary>
     public static event EventHandler? ThemeChanged;
+
+    /// <summary>A contact to open from the command line: <c>ContactHawk.exe --open &lt;id or email&gt;</c> (used by the other Bytehawk apps).</summary>
+    public static string? OpenRequest { get; private set; }
+
+    private static string RequestFile => Path.Combine(Path.GetTempPath(), "ContactHawk.open-request.txt");
 
     /// <summary>Optional first page from the command line: <c>ContactHawk.exe --page birthdays</c>.</summary>
     public static string? StartPage { get; private set; }
@@ -39,6 +45,7 @@ public partial class App : Application
             if (e.Args[i] == "--self-test") SelfTest.OutputFile = e.Args[i + 1];
             if (e.Args[i] == "--screenshots") Screenshots.OutputFolder = e.Args[i + 1];
             if (e.Args[i] == "--page") StartPage = e.Args[i + 1].ToLowerInvariant();
+            if (e.Args[i] == "--open") OpenRequest = e.Args[i + 1];
         }
 
         // One ContactHawk at a time: a second launch brings the running one to the front.
@@ -48,6 +55,8 @@ public partial class App : Application
             _showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\ContactHawk.Show");
             if (!first)
             {
+                // Hand "--open" to the running ContactHawk.
+                if (OpenRequest != null) try { File.WriteAllText(RequestFile, OpenRequest); } catch { }
                 _showSignal.Set();
                 Shutdown();
                 return;
@@ -55,7 +64,20 @@ public partial class App : Application
             var listener = new Thread(() =>
             {
                 while (_showSignal.WaitOne())
-                    Current.Dispatcher.BeginInvoke(() => ContactHawk.MainWindow.Instance?.BringToFront());
+                    Current.Dispatcher.BeginInvoke(() =>
+                    {
+                        ContactHawk.MainWindow.Instance?.BringToFront();
+                        try
+                        {
+                            if (File.Exists(RequestFile))
+                            {
+                                string request = File.ReadAllText(RequestFile);
+                                File.Delete(RequestFile);
+                                ContactHawk.MainWindow.Instance?.OpenRequested(request);
+                            }
+                        }
+                        catch { }
+                    });
             }) { IsBackground = true, Name = "ContactHawk show listener" };
             listener.Start();
         }
@@ -70,6 +92,7 @@ public partial class App : Application
         Models.NameFormat.SortBy = Settings.SortBy;
         if (SelfTest.IsRunning || Screenshots.IsRunning) AddressBook.LoadSampleInMemory();
         else AddressBook.Load();
+        BytehawkLinks.Start();
 
         // Last-resort safety net: report unexpected errors instead of closing the app.
         DispatcherUnhandledException += (_, args) =>

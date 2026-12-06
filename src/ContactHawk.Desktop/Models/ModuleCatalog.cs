@@ -49,7 +49,7 @@ public static class ModuleCatalog
         },
         new()
         {
-            Key = "links", Title = "Bytehawk links", Glyph = Ic.PeopleLink,
+            Key = "links", Title = "Bytehawk links", Glyph = Ic.PeopleLink, IsComingSoon = false,
             Tagline = "Use your contacts in InboxHawk, RingHawk, DayHawk and the other Bytehawk apps.",
             Description = "Linking is optional and off until you turn it on for each app. Once it's on, ContactHawk becomes the one address book for the Bytehawk apps: InboxHawk fills in addresses as you type and shows a contact's emails, RingHawk calls and messages them, DayHawk shows their birthdays and invites them to events, VaultHawk can share a login with someone in your family, LedgerHawk uses them as payees and TaskHawk can assign them tasks. Each contact's page shows everything linked to them.",
             PrimaryAction = "Link an app",

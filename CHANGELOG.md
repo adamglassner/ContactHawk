@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.0 (2026-12-05)
+
+Bytehawk links: one address book for all your Bytehawk apps.
+
+- **Bytehawk links page:** turn on, app by app, whether InboxHawk, RingHawk, DayHawk, VaultHawk, LedgerHawk, TaskHawk and GlobeHawk may use your contacts. ContactHawk finds the ones the Bytehawk Studio Launcher installed. Nothing is shared until you link an app.
+- **Shared address book:** while an app is linked, ContactHawk keeps contacts.json, contacts.vcf and a birthdays.ics calendar feed in `%AppData%\BytehawkStudio\Shared\Contacts` for linked apps to read, updated a moment after every change and deleted when you unlink every app. See LINKING.md.
+- **Email, Call, Message, Video and Meet now work:** they open the linked Bytehawk app (InboxHawk, RingHawk, DayHawk), or Windows' own apps when it isn't linked or installed (mailto:, tel:, sms:, a meeting invite for your calendar). The buttons next to each phone, email, address, website and date work too: maps open in GlobeHawk or in the browser, birthdays and anniversaries go on your calendar.
+- **Birthdays:** add every birthday and anniversary to your calendar at once.
+- **Other apps can open a contact:** `ContactHawk.exe --open <id, email or phone>`.
+- Each contact's "In your Bytehawk apps" card shows which apps are linked and opens them.
+
 ## 0.3.0 (2026-12-05)
 
 Import & export, merge & clean up, sharing and reminders.

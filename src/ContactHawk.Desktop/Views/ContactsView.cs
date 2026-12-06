@@ -232,28 +232,28 @@ public sealed class ContactsView : UserControl
         var fields = new StackPanel();
         foreach (var p in c.Phones)
             fields.Children.Add(Row($"{p.Label} phone", Value(p.Value),
-                ActionButton(Ic.Call, $"Call with RingHawk", () => Toaster.Soon("Calling with RingHawk")),
+                ActionButton(Ic.Call, BytehawkLinks.Uses("waylo") ? "Call with RingHawk" : "Call", () => BytehawkLinks.Call(c, p.Value)),
                 ActionButton(Ic.Copy, "Copy phone number", () => Copier.Copy(p.Value, "Phone number"))));
         foreach (var e in c.Emails)
             fields.Children.Add(Row($"{e.Label} email", Value(e.Value, accent: true),
-                ActionButton(Ic.Mail, "Email with InboxHawk", () => Toaster.Soon("Emailing with InboxHawk")),
+                ActionButton(Ic.Mail, BytehawkLinks.Uses("inboxhawk") ? "Email with InboxHawk" : "Email", () => BytehawkLinks.Email(c, e.Value)),
                 ActionButton(Ic.Copy, "Copy email address", () => Copier.Copy(e.Value, "Email address"))));
         foreach (var a in c.Addresses)
             fields.Children.Add(Row($"{a.Label} address", Value(a.Value),
-                ActionButton(Ic.Map, "Show on a map", () => Toaster.Soon("Maps (with GlobeHawk)")),
+                ActionButton(Ic.Map, BytehawkLinks.Uses("globehawk") ? "Show in GlobeHawk" : "Show on a map", () => BytehawkLinks.Map(c, a.Value)),
                 ActionButton(Ic.Copy, "Copy address", () => Copier.Copy(a.Value, "Address"))));
         foreach (var w in c.Websites)
             fields.Children.Add(Row("Website", Value(w, accent: true),
-                ActionButton(Ic.Open, "Open website", () => Toaster.Soon("Opening websites")),
+                ActionButton(Ic.Open, "Open website", () => BytehawkLinks.Website(w)),
                 ActionButton(Ic.Copy, "Copy website", () => Copier.Copy(w, "Website"))));
         if (c.Nickname is string nick)
             fields.Children.Add(Row("Nickname", Value(nick), ActionButton(Ic.Copy, "Copy nickname", () => Copier.Copy(nick, "Nickname"))));
         if (c.Birthday is DateTime b)
             fields.Children.Add(Row("Birthday", DateValue(b, "Birthday", c),
-                ActionButton(Ic.CalendarStar, "Add to DayHawk", () => Toaster.Soon("Birthdays in DayHawk"))));
+                ActionButton(Ic.CalendarStar, BytehawkLinks.Uses("dayhawk") ? "Show in DayHawk" : "Add to my calendar", () => BytehawkLinks.AddDateToCalendar(c, "Birthday"))));
         if (c.Anniversary is DateTime an)
             fields.Children.Add(Row("Anniversary", DateValue(an, "Anniversary", c),
-                ActionButton(Ic.CalendarStar, "Add to DayHawk", () => Toaster.Soon("Anniversaries in DayHawk"))));
+                ActionButton(Ic.CalendarStar, BytehawkLinks.Uses("dayhawk") ? "Show in DayHawk" : "Add to my calendar", () => BytehawkLinks.AddDateToCalendar(c, "Anniversary"))));
         foreach (var r in c.Related)
             fields.Children.Add(RelatedRow(r));
         if (fields.Children.Count == 0)
@@ -363,26 +363,29 @@ public sealed class ContactsView : UserControl
         menu.IsOpen = true;
     }
 
-    /// <summary>Email, call, message and video buttons under the name, for whichever details the contact has.</summary>
+    /// <summary>Email, call, message, video and meet buttons under the name, for whichever details the contact has.
+    /// They use the linked Bytehawk apps, or Windows' own apps.</summary>
     private static FrameworkElement QuickActions(Contact c)
     {
         var wrap = new WrapPanel { Margin = new Thickness(0, 0, 0, 18) };
-        void Add(string glyph, string label, string feature, bool enabled, string tip)
+        void Add(string glyph, string label, bool enabled, string tip, Action click)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal };
             sp.Children.Add(Ui.Icon(glyph, 15, "Brush.Accent").Also(i => i.Margin = new Thickness(0, 0, 8, 0)));
             sp.Children.Add(new TextBlock { Text = label, VerticalAlignment = VerticalAlignment.Center });
-            var b = new Button { Style = Ui.S("GhostButton"), Content = sp, Margin = new Thickness(0, 0, 8, 8), IsEnabled = enabled, ToolTip = tip, Tag = feature };
+            var b = new Button { Style = Ui.S("GhostButton"), Content = sp, Margin = new Thickness(0, 0, 8, 8), IsEnabled = enabled, ToolTip = tip };
+            ToolTipService.SetShowOnDisabled(b, true);
             System.Windows.Automation.AutomationProperties.SetName(b, label);
-            b.Click += (s, _) => Toaster.Soon(s);
+            b.Click += (_, _) => click();
             wrap.Children.Add(b);
         }
         bool email = c.Emails.Count > 0, phone = c.Phones.Count > 0;
-        Add(Ic.Mail, "Email", "Emailing with InboxHawk", email, email ? $"Email {c.PrimaryEmail} with InboxHawk" : "No email address");
-        Add(Ic.Call, "Call", "Calling with RingHawk", phone, phone ? $"Call {c.PrimaryPhone} with RingHawk" : "No phone number");
-        Add(Ic.Chat, "Message", "Messaging with RingHawk", phone, phone ? "Message with RingHawk" : "No phone number");
-        Add(Ic.Video, "Video", "Video calls with RingHawk", phone || email, "Video call with RingHawk");
-        Add(Ic.CalendarPerson, "Meet", "Inviting people with DayHawk", email, email ? "Invite to an event with DayHawk" : "No email address");
+        bool inbox = BytehawkLinks.Uses("inboxhawk"), ring = BytehawkLinks.Uses("waylo"), day = BytehawkLinks.Uses("dayhawk");
+        Add(Ic.Mail, "Email", email, email ? $"Email {c.PrimaryEmail}{(inbox ? " with InboxHawk" : "")}" : "No email address", () => BytehawkLinks.Email(c));
+        Add(Ic.Call, "Call", phone, phone ? $"Call {c.PrimaryPhone}{(ring ? " with RingHawk" : "")}" : "No phone number", () => BytehawkLinks.Call(c));
+        Add(Ic.Chat, "Message", phone, phone ? $"Text {c.PrimaryPhone}{(ring ? " with RingHawk" : "")}" : "No phone number", () => BytehawkLinks.Message(c));
+        Add(Ic.Video, "Video", ring && (phone || email), ring ? "Video call with RingHawk" : "Video calls need RingHawk (link it in Bytehawk links)", () => BytehawkLinks.Video(c));
+        Add(Ic.CalendarPerson, "Meet", email, email ? (day ? "Invite them to an event in DayHawk" : "Make a meeting invite for your calendar") : "No email address", () => BytehawkLinks.Invite(c));
         return wrap;
     }
 
@@ -449,37 +452,43 @@ public sealed class ContactsView : UserControl
         return b;
     }
 
-    /// <summary>What each Bytehawk app would do with this contact, once linking is built.</summary>
+    /// <summary>What each Bytehawk app does with this contact, and whether it's linked.</summary>
     private Border LinksCard(Contact c)
     {
-        var apps = new List<(string Glyph, string App, string What)>();
-        if (c.Emails.Count > 0) apps.Add((Ic.Inbox, "InboxHawk", "Emails to and from " + (c.IsBusiness ? c.Name : c.First)));
-        if (c.Phones.Count > 0) apps.Add((Ic.Call, "RingHawk", "Calls, messages and video calls"));
-        if (c.Birthday != null || c.Anniversary != null) apps.Add((Ic.CalendarStar, "DayHawk", "Birthdays, anniversaries and events together"));
-        if (c.Groups.Contains("family")) apps.Add((Ic.ShieldLock, "VaultHawk", "Logins shared with family"));
-        if (c.Groups.Contains("services")) apps.Add((Ic.Wallet, "LedgerHawk", "Payments and bills"));
-        apps.Add((Ic.TaskList, "TaskHawk", "Tasks and reminders about " + (c.IsBusiness ? "them" : c.First)));
-        LinkedApps = apps.Select(a => a.App).ToList();
+        var apps = new List<(string Id, string What, Action Go)>();
+        if (c.Emails.Count > 0) apps.Add(("inboxhawk", "Email " + (c.IsBusiness ? "them" : c.First), () => BytehawkLinks.Email(c)));
+        if (c.Phones.Count > 0) apps.Add(("waylo", "Call, message or video call", () => BytehawkLinks.Call(c)));
+        if (c.Birthday != null || c.Anniversary != null || c.Emails.Count > 0) apps.Add(("dayhawk", c.Birthday != null || c.Anniversary != null ? "Birthdays and anniversaries on your calendar" : "Invite them to an event", () => { if (c.Birthday != null) BytehawkLinks.AddDateToCalendar(c, "Birthday"); else if (c.Anniversary != null) BytehawkLinks.AddDateToCalendar(c, "Anniversary"); else BytehawkLinks.Invite(c); }));
+        if (c.Addresses.Count > 0) apps.Add(("globehawk", "Their address on the map", () => BytehawkLinks.Map(c, c.Addresses[0].Value)));
+        if (c.Groups.Any(id => Groups.Title(id) == "Family")) apps.Add(("vaulthawk", "Share logins with them", () => BytehawkLinks.Open("vaulthawk")));
+        if (c.IsBusiness || c.Groups.Any(id => Groups.Title(id) == "Services")) apps.Add(("coinpilot", "Payments and bills", () => BytehawkLinks.Open("coinpilot")));
+        apps.Add(("taskflare", "A task to get in touch with " + (c.IsBusiness ? "them" : c.First), () => BytehawkLinks.NewTask(c)));
+        LinkedApps = apps.Select(a => BytehawkLinks.App(a.Id).Name).ToList();
 
         var sp = new StackPanel();
-        sp.Children.Add(Ui.CardHeader(Ic.PeopleLink, "In your Bytehawk apps", "COMING SOON"));
-        foreach (var (glyph, app, what) in apps)
+        sp.Children.Add(Ui.CardHeader(Ic.PeopleLink, "In your Bytehawk apps", null, new Button { Style = Ui.S("LinkButton"), Content = "Manage links" }
+            .Also(b => b.Click += (_, _) => MainWindow.Instance?.GoTo("links"))));
+        foreach (var (id, what, go) in apps)
         {
-            var b = new Button { Style = Ui.S("BaseButton"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(-10, 0, -10, 0), Tag = $"Linking with {app}" };
+            var app = BytehawkLinks.App(id);
+            bool installed = BytehawkLinks.IsInstalled(id), linked = BytehawkLinks.IsLinked(id);
+            var b = new Button { Style = Ui.S("BaseButton"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(-10, 0, -10, 0) };
             var row = new DockPanel();
-            row.Children.Add(Ui.Icon(Ic.ChevronRight, 12, "Brush.TextMuted").Also(i => DockPanel.SetDock(i, Dock.Right)));
+            string state = linked && installed ? "Linked" : installed ? "Not linked" : "Not installed";
+            row.Children.Add(Ui.Text(state, muted: !(linked && installed), size: 12, brushKey: linked && installed ? "Brush.Positive" : null).Also(t => DockPanel.SetDock(t, Dock.Right)));
             var tile = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 12, 0) };
             tile.SetResourceReference(Border.BackgroundProperty, "Brush.AccentSoft");
-            tile.Child = Ui.Icon(glyph, 15, "Brush.Accent").Also(i => i.HorizontalAlignment = HorizontalAlignment.Center);
+            tile.Child = Ui.Icon(app.Glyph, 15, "Brush.Accent").Also(i => i.HorizontalAlignment = HorizontalAlignment.Center);
             DockPanel.SetDock(tile, Dock.Left);
             row.Children.Add(tile);
             var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            texts.Children.Add(Ui.Text(app, size: 13.5, weight: FontWeights.SemiBold));
+            texts.Children.Add(Ui.Text(app.Name, size: 13.5, weight: FontWeights.SemiBold));
             texts.Children.Add(Ui.Text(what, muted: true, size: 12));
             row.Children.Add(texts);
             b.Content = row;
-            b.Click += (s, _) => Toaster.Soon(s);
-            System.Windows.Automation.AutomationProperties.SetName(b, app);
+            b.ToolTip = linked && installed ? $"Open in {app.Name}" : installed ? $"Link {app.Name} in Bytehawk links to use it from here" : $"Get {app.Name} from the Bytehawk Studio Launcher";
+            b.Click += (_, _) => { if (linked && installed) go(); else MainWindow.Instance?.GoTo("links"); };
+            System.Windows.Automation.AutomationProperties.SetName(b, app.Name);
             sp.Children.Add(b);
         }
         return Ui.Card(sp);

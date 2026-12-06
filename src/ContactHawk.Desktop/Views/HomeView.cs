@@ -44,7 +44,7 @@ public sealed class HomeView : UserControl
         var dock = new DockPanel();
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        actions.Children.Add(HeroAction(Ic.PersonAdd, "New contact", () => Toaster.Soon("Adding contacts")));
+        actions.Children.Add(HeroAction(Ic.PersonAdd, "New contact", () => ContactActions.New()));
         actions.Children.Add(HeroAction(Ic.Search, "Find someone", () => MainWindow.Instance?.FocusSearch()));
         actions.Children.Add(HeroAction(Ic.Cake, "Birthdays", () => MainWindow.Instance?.GoTo("birthdays")));
         actions.Children.Add(HeroAction(Ic.Import, "Import", () => MainWindow.Instance?.GoTo("import")));
