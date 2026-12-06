@@ -2,51 +2,43 @@
 
 # ContactHawk
 
-A free contacts app for Windows from **Bytehawk Studio**, part of the Hawk suite. It keeps the people in your life (family, friends, coworkers, neighbors, the dentist and the plumber) in one address book with their phones, emails, addresses, birthdays, anniversaries, related people and notes. Contacts stay **on this PC** by default, can **sync with your own ContactHawk Server**, and can optionally **link with the other Bytehawk apps** (InboxHawk, RingHawk, DayHawk, VaultHawk, LedgerHawk, TaskHawk). It uses Bytehawk's Hawkline look (the same left sidebar as GuardHawk, LedgerHawk, NoteHawk, VaultHawk and the other Hawk apps).
+A free contacts app for Windows from **Bytehawk Studio**, part of the Hawk suite. Your address book stays **on your PC** by default, can **sync through your own ContactHawk Server** (with shared family address books and CardDAV for phones), and can **link with the other Bytehawk apps**. It uses Bytehawk's Hawkline look (the same left sidebar as GuardHawk, LedgerHawk, NoteHawk, VaultHawk and the other Hawk apps).
 
-> **Preview (0.1.0): this is the shell.** It opens a made-up sample address book kept in memory only. **Nothing is saved yet**, so don't type real contacts into it. Adding and editing, saving, server sync, importing and the links with other Bytehawk apps are marked **coming soon**.
+## What it does
 
-## What works in the shell
+- **Contacts:** photo, names, company and job, as many labeled phone numbers, emails, addresses and websites as you like, birthday and anniversary (the year is optional), related people, groups, notes and favorites. Mark a contact as a **business** to show it by its company name. Search finds names, numbers in any format, emails, addresses, companies, groups and notes.
+- **My card:** your own card. Share it as a QR code or a .vcf file; Home greets you by name.
+- **Groups and smart groups:** your own groups (icon and color), plus groups that fill themselves from a rule (company, job title, town, email, notes, birthday month…). Built-in Favorites and Businesses.
+- **Birthdays:** every birthday and anniversary over the next year, reminders when ContactHawk starts, and a calendar file with all of them.
+- **Import & export:** vCard (.vcf, versions 2.1–4.0, from iPhone/iCloud, Google, Android, Outlook) and CSV (Google, Outlook), with a preview that matches people you already have. Export everyone or a group; print an address list or mailing labels.
+- **Merge & clean up:** finds people who are in there twice and merges them, tidies phone numbers, lists contacts with no way to reach them or not updated in years.
+- **Trash:** deleted contacts are kept for 30 days.
+- **Bytehawk links:** turn on, app by app, whether InboxHawk, RingHawk, DayHawk, VaultHawk, LedgerHawk, TaskHawk and GlobeHawk can use your contacts. Email, call, message, video, meet, map and calendar buttons use the linked apps, or Windows' own apps. See [LINKING.md](LINKING.md).
+- **Devices & sync:** connect to your own [ContactHawk Server](server/README.md) to keep the address book the same on every PC, use shared address books (like Family), and sync phones over CardDAV. Works offline; the newer edit wins.
+- Light and dark mode; settings for name order, sorting, where the file is kept, backups and reminders.
 
-- **Contacts:** everyone in a group (All contacts, Favorites, Family, Friends, Work, Neighbors, School, Services), A–Z by last name, with live search across names, nicknames, companies, phone numbers (in any format), emails, addresses, groups and notes. Up/Down moves through the list.
-- **Contact cards:** phones, emails, addresses, websites, nickname, birthday (with age and how long until it), anniversary, related people (click one who's in your contacts to open them), notes, groups and where the contact is stored. Copy any detail.
-- **Favorites:** star and unstar people (for this session).
-- **Birthdays:** every birthday and anniversary over the next year, month by month, with who's turning what.
-- **Home:** favorites, dates coming up, recently added people, groups and what's coming.
-- **Bytehawk links preview:** each card lists what InboxHawk, RingHawk, DayHawk, VaultHawk, LedgerHawk and TaskHawk will do with that person once linking is built. Email, Call, Message, Video and Meet buttons are in place for the same reason.
-- A "coming soon" page for every planned section, listing what it will do.
-- Light and dark mode.
+Your address book is saved in `%AppData%\ContactHawk\addressbook.json` (the previous version is kept as `.bak`). Move it, back it up or restore a backup in Settings.
 
 ### Shortcuts
 
 | Key | Does |
 |---|---|
-| Ctrl+F | Search contacts |
-| Ctrl+Shift+E | Copy the selected contact's email |
-| Ctrl+Shift+P | Copy their phone number |
+| Ctrl+N | New contact |
+| Ctrl+E | Edit the selected contact |
+| Delete | Move the selected contact to the Trash |
+| Ctrl+F | Search |
+| Ctrl+Shift+E / Ctrl+Shift+P | Copy their email / phone number |
 | Ctrl+B | Birthdays |
-| Ctrl+N | New contact (coming soon) |
+| Ctrl+I | Import |
 | Ctrl+, | Settings |
 
-## Sample address book
+## Sample contacts
 
-28 contacts for a made-up person, Jordan Ellis: family, friends, coworkers at an invented company, neighbors, a teacher and a coach, and local services (two of them businesses with no person's name). Every name, address and email is invented; phone numbers use the fictional 555-01xx range and emails use example.com.
-
-## Planned
-
-- Adding, editing and deleting contacts, with photos, custom fields and labels
-- Saving to an address book file on this PC (the default; nothing leaves your PC)
-- **ContactHawk Server** (self-hosted on Windows, Linux or Docker) for two-way sync that works offline, CardDAV for phones and other apps, and shared family address books
-- **Bytehawk links**, off until you turn each one on: InboxHawk (address autocomplete and email history), RingHawk (call, video and message), DayHawk (birthdays and invites), VaultHawk (share logins with family), LedgerHawk (payees) and TaskHawk (assign tasks)
-- Your own groups and smart groups
-- Import from vCard (.vcf), CSV, Google, Outlook and iCloud; export to vCard and CSV; printable address lists and labels
-- Merge duplicates and clean up messy details
-- Birthday and anniversary reminders
-- The Trash (30 days)
+A new address book starts empty. **Settings › Add the sample contacts** (or "Try the sample contacts" on an empty Contacts page) adds 28 made-up people and businesses to try things out. Every name, address and email in them is invented; phone numbers use the fictional 555-01xx range.
 
 ## Run it
 
-- **Installer:** `ContactHawk-<version>-Setup.exe` from Releases (or through the Bytehawk Studio Launcher).
+- **Installer:** `ContactHawk-<version>-Setup.exe` from Releases, or through the Bytehawk Studio Launcher (which also installs ContactHawk Server from Bytehawk Servers).
 - **From source:** install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), then double-click `run.bat`.
 - **Build the exe, zip and installer:** `.\build.ps1` (needs Inno Setup 6: `winget install JRSoftware.InnoSetup`).
 
@@ -54,16 +46,15 @@ A free contacts app for Windows from **Bytehawk Studio**, part of the Hawk suite
 
 | Path | What |
 |---|---|
-| `src/ContactHawk.Desktop` | WPF (.NET 8) app |
-| `src/ContactHawk.Desktop/Models` | Contacts and groups, the sample address book, sidebar sections, icon names |
-| `src/ContactHawk.Desktop/Services/AddressBook.cs` | The open address book, birthday and anniversary dates, and copying |
-| `src/ContactHawk.Desktop/Views` | Home, Contacts, Birthdays and "coming soon" pages |
-| `src/ContactHawk.Desktop/Services` | Also settings, theme, self-test and screenshots (used by CI) |
-| `installer/ContactHawk.iss` | Inno Setup installer |
+| `src/ContactHawk.Desktop` | The WPF (.NET 8) app: views, address book file, import/export, links, sync, self-test and screenshots |
+| `src/ContactHawk.Core` | Shared with the server: contacts and groups, vCard, phone numbers, dates and the sync protocol |
+| `server/` | ContactHawk Server (ASP.NET Core + SQLite): sync API, CardDAV, web panel, Docker, Windows and Linux installers |
+| `installer/ContactHawk.iss` | Inno Setup installer for the app |
 | `tools/` | Icon, icon-font and installer-image generators |
 
 ## Releasing
 
-Change `<Version>` in `src/ContactHawk.Desktop/ContactHawk.Desktop.csproj` and push to `main`. GitHub Actions builds the app, runs the self-test and the installer test, takes screenshots, and publishes GitHub Release `v<version>` with the Setup .exe and a portable zip. The Bytehawk Studio Launcher installs and updates ContactHawk from that release.
+- **App:** change `<Version>` in `src/ContactHawk.Desktop/ContactHawk.Desktop.csproj` and push to `main`. CI builds it, runs the self-test (including syncing with a real test server), the installer test and screenshots, and publishes GitHub Release `v<version>`.
+- **Server:** change `<Version>` in `server/ContactHawk.Server/ContactHawk.Server.csproj` and push. CI runs the server self-test, builds Windows/Linux/Raspberry Pi downloads and the Docker image, tests the installers, and publishes `server-v<version>` and `ghcr.io/adamglassner/contacthawk-server`.
 
 © 2026 Bytehawk Studio
